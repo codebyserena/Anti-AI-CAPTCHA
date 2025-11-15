@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Identity</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+    <div class="neural-background">
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+    </div>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="ai-glow"></div>
+
+            <div class="login-header">
+                <div class="ai-logo">
+                    <div class="logo-core">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="logo-rings">
+                        <div class="ring ring-1"></div>
+                        <div class="ring ring-2"></div>
+                        <div class="ring ring-3"></div>
+                    </div>
+                </div>
+                <h1>Human Verification</h1>
+                <p>Complete the security challenge</p>
+            </div>
+
+            <form class="login-form" id="captchaForm" action="/validate-captcha" method="POST">
+
+                <div style="display:flex; justify-content:center; margin:20px 0;">
+                    <img src="/captcha"
+                         alt="Captcha"
+                         style="border-radius:10px; width:260px; height:auto; box-shadow:0px 0px 15px rgba(0,0,0,0.3);">
+                </div>
+
+                <div style="display:flex; justify-content:center; margin:20px 0;">
+                    <video width="300" controls>
+                        <source src="/captcha-video" type="video/mp4">
+                        Your browser does not support HTML5 video.
+                    </video>
+                </div>
+
+                <div class="smart-field" data-field="captcha">
+                    <div class="field-background"></div>
+                    <input type="text" id="captcha" name="captcha" required autocomplete="off">
+                    <label for="captcha">Enter the text shown above</label>
+                    <div class="ai-indicator">
+                        <div class="ai-pulse"></div>
+                    </div>
+                    <div class="field-completion"></div>
+                    <span class="error-message" id="captchaError"></span>
+                </div>
+
+                <button type="submit" class="neural-button">
+                    <div class="button-bg"></div>
+                    <span class="button-text">Verify Access</span>
+                    <div class="button-loader">
+                        <div class="neural-spinner">
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                        </div>
+                    </div>
+                    <div class="button-glow"></div>
+                </button>
+            </form>
+        </div>
+    </div>
+
+</body>
+</html>
