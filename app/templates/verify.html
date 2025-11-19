@@ -258,6 +258,12 @@
                 
                 if (data.status === 'success') {
                     showSuccess(data.message, data.details);
+                } else if (data.status === 'escalate') {
+                    // Redirect to illusion CAPTCHA
+                    showWarning(data.message);
+                    setTimeout(() => {
+                        window.location.href = data.redirect;
+                    }, 2000);
                 } else {
                     showError(data.message, data.details);
                 }

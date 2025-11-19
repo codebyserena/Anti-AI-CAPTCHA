@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Additional Verification Required</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+    <div class="neural-background">
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+    </div>
+    
+    <div class="login-container">
+        <div class="login-card">
+            <div class="ai-glow"></div>
+            
+            <div class="login-header">
+                <div class="ai-logo">
+                    <div class="logo-core">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="logo-rings">
+                        <div class="ring ring-1"></div>
+                        <div class="ring ring-2"></div>
+                        <div class="ring ring-3"></div>
+                    </div>
+                </div>
+                <h1>Additional Verification</h1>
+                <p>Complete this perceptual challenge</p>
+            </div>
+            
+            <!-- Warning message -->
+            <div style="background: #fff3cd; color: #856404; padding: 12px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #ffeaa7;">
+                <strong>⚠️ Unusual activity detected</strong><br>
+                <small>Please complete this additional verification to proceed.</small>
+            </div>
+            
+            <form class="login-form" id="illusionForm">
+                <!-- Challenge will be inserted here -->
+                <div id="challenge-container">
+                    <!-- Illusion image -->
+                    <div style="display:flex; justify-content:center; margin:20px 0;">
+                        <img id="illusion-image" 
+                             src="/illusion-image/{{ challenge.id }}" 
+                             alt="Illusion Challenge"
+                             style="max-width: 400px; height: auto; border-radius: 10px; box-shadow: 0px 0px 15px rgba(0,0,0,0.3);">
+                    </div>
+                    
+                    <!-- Question -->
+                    <div style="text-align: center; margin: 20px 0; font-size: 1.1em; color: #e0e0e0;">
+                        <strong id="question-text">{{ challenge.question }}</strong>
+                    </div>
+                    
+                    <!-- Answer options (radio buttons) -->
+                    <div id="options-container" style="margin: 20px 0;">
+                        {% for option in challenge.shuffled_options %}
+                        <label style="display: block; padding: 12px; margin: 8px 0; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; transition: all 0.3s;" 
+                               onmouseover="this.style.background='rgba(255,255,255,0.1)'" 
+                               onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                            <input type="radio" 
+                                   name="answer" 
+                                   value="{{ option }}" 
+                                   required
+                                   style="margin-right: 10px;">
+                            <span style="color: #e0e0e0;">{{ option }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- Hidden field for challenge ID -->
+                    <input type="hidden" id="challenge-id" value="{{ challenge.id }}">
+                </div>
+                
+                <!-- Submit button -->
+                <button type="submit" class="neural-button" id="submit-btn">
+                    <div class="button-bg"></div>
+                    <span class="button-text">Submit Answer</span>
+                    <div class="button-loader">
+                        <div class="neural-spinner">
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                        </div>
+                    </div>
+                    <div class="button-glow"></div>
+                </button>
+                
+                <!-- Help text -->
+                <div style="text-align: center; margin-top: 15px; font-size: 0.9em; color: #888;">
+                    <small>💡 Tip: Look carefully at the image and trust your perception</small>
+                </div>
+            </form>
+            
+            <!-- Result message area -->
+            <div id="result-message" style="margin-top:20px; padding:15px; border-radius:8px; display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('illusionForm');
+        const submitBtn = document.getElementById('submit-btn');
+        const resultDiv = document.getElementById('result-message');
+        const challengeId = document.getElementById('challenge-id').value;
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const selectedAnswer = document.querySelector('input[name="answer"]:checked');
+            
+            if (!selectedAnswer) {
+                showError('Please select an answer');
+                return;
+            }
+
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/validate-illusion', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        challenge_id: challengeId,
+                        answer: selectedAnswer.value
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showSuccess(data.message);
+                    // Redirect after success
+                    setTimeout(() => {
+                        window.location.href = data.redirect || '/dashboard';
+                    }, 2000);
+                } else {
+                    showError(data.message, data.details);
+                }
+                
+            } catch (error) {
+                console.error('Submission error:', error);
+                showError('Network error. Please try again.');
+            } finally {
+                submitBtn.classList.remove('loading');
+                submitBtn.disabled = false;
+            }
+        });
+
+        function showSuccess(message) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#d4edda';
+            resultDiv.style.color = '#155724';
+            resultDiv.style.border = '1px solid #c3e6cb';
+            resultDiv.innerHTML = `<strong>✓ ${message}</strong><br><small>Access granted. Redirecting...</small>`;
+        }
+
+        function showError(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#f8d7da';
+            resultDiv.style.color = '#721c24';
+            resultDiv.style.border = '1px solid #f5c6cb';
+            
+            let html = `<strong>✗ ${message}</strong>`;
+            if (details) {
+                html += `<br><small>${details}</small>`;
+            }
+            
+            resultDiv.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
