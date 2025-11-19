@@ -14,11 +14,9 @@
         <div class="neural-node"></div>
         <div class="neural-node"></div>
     </div>
-
     <div class="login-container">
         <div class="login-card">
             <div class="ai-glow"></div>
-
             <div class="login-header">
                 <div class="ai-logo">
                     <div class="logo-core">
@@ -36,34 +34,44 @@
                 <h1>Human Verification</h1>
                 <p>Complete the security challenge</p>
             </div>
-
-            <form class="login-form" id="captchaForm" action="/validate-captcha" method="POST">
-
+            
+            <form class="login-form" id="captchaForm">
+                <!-- Noisy instruction image -->
                 <div style="display:flex; justify-content:center; margin:20px 0;">
                     <img src="/captcha"
                          alt="Captcha"
                          style="border-radius:10px; width:260px; height:auto; box-shadow:0px 0px 15px rgba(0,0,0,0.3);">
                 </div>
-
+                
+                <!-- Video CAPTCHA -->
                 <div style="display:flex; justify-content:center; margin:20px 0;">
-                    <video width="300" controls>
+                    <video id="captcha-video" width="300" controls>
                         <source src="/captcha-video" type="video/mp4">
                         Your browser does not support HTML5 video.
                     </video>
                 </div>
-
+                
+                <!-- Replay button -->
+                <div style="display:flex; justify-content:center; margin:10px 0;">
+                    <button type="button" id="replay-btn" style="padding:8px 16px; background:#4CAF50; color:white; border:none; border-radius:4px; cursor:pointer;">
+                        Replay Video
+                    </button>
+                </div>
+                
+                <!-- Answer input -->
                 <div class="smart-field" data-field="captcha">
                     <div class="field-background"></div>
                     <input type="text" id="captcha" name="captcha" required autocomplete="off">
-                    <label for="captcha">Enter the text shown above</label>
+                    <label for="captcha">Enter your answer</label>
                     <div class="ai-indicator">
                         <div class="ai-pulse"></div>
                     </div>
                     <div class="field-completion"></div>
                     <span class="error-message" id="captchaError"></span>
                 </div>
-
-                <button type="submit" class="neural-button">
+                
+                <!-- Submit button -->
+                <button type="submit" class="neural-button" id="submit-btn">
                     <div class="button-bg"></div>
                     <span class="button-text">Verify Access</span>
                     <div class="button-loader">
@@ -76,8 +84,240 @@
                     <div class="button-glow"></div>
                 </button>
             </form>
+            
+            <!-- Result message area -->
+            <div id="result-message" style="margin-top:20px; padding:15px; border-radius:8px; display:none;"></div>
         </div>
     </div>
 
+    <script>
+        // ========================================
+        // BEHAVIORAL TRACKING (SILENT BACKGROUND)
+        // ========================================
+        
+        const behavioralData = {
+            mouseMoves: [],
+            clicks: [],
+            keystrokes: [],
+            scrolls: [],
+            focusEvents: [],
+            videoEvents: [],
+            timings: {
+                pageLoadTime: Date.now(),
+                firstInteraction: null,
+                videoWatchTime: 0,
+                totalTime: 0
+            },
+            sessionId: generateSessionId()
+        };
+
+        let firstInteraction = true;
+        let videoStartTime = null;
+
+        // Generate unique session ID
+        function generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // Mouse movement tracking
+        document.addEventListener('mousemove', (e) => {
+            if (firstInteraction) {
+                behavioralData.timings.firstInteraction = Date.now();
+                firstInteraction = false;
+            }
+            
+            behavioralData.mouseMoves.push({
+                x: e.clientX,
+                y: e.clientY,
+                t: Date.now()
+            });
+            
+            // Limit array size to prevent memory issues
+            if (behavioralData.mouseMoves.length > 3000) {
+                behavioralData.mouseMoves.shift();
+            }
+        });
+
+        // Click tracking with target information
+        document.addEventListener('click', (e) => {
+            behavioralData.clicks.push({
+                x: e.clientX,
+                y: e.clientY,
+                t: Date.now(),
+                target: e.target.tagName,
+                targetId: e.target.id || null
+            });
+        });
+
+        // Keystroke timing tracking (privacy-preserving)
+        document.addEventListener('keydown', (e) => {
+            behavioralData.keystrokes.push({
+                key: e.key.length === 1 ? 'char' : e.key,
+                t: Date.now()
+            });
+        });
+
+        // Scroll tracking
+        document.addEventListener('scroll', (e) => {
+            behavioralData.scrolls.push({
+                x: window.scrollX,
+                y: window.scrollY,
+                t: Date.now()
+            });
+        });
+
+        // Tab switching detection
+        window.addEventListener('blur', () => {
+            behavioralData.focusEvents.push({
+                type: 'blur',
+                t: Date.now()
+            });
+        });
+
+        window.addEventListener('focus', () => {
+            behavioralData.focusEvents.push({
+                type: 'focus',
+                t: Date.now()
+            });
+        });
+
+        // Page visibility tracking
+        document.addEventListener('visibilitychange', () => {
+            behavioralData.focusEvents.push({
+                type: document.hidden ? 'hidden' : 'visible',
+                t: Date.now()
+            });
+        });
+
+        // Video interaction tracking
+        const video = document.getElementById('captcha-video');
+        
+        ['play', 'pause', 'ended', 'seeked'].forEach(eventType => {
+            video.addEventListener(eventType, () => {
+                behavioralData.videoEvents.push({
+                    type: eventType,
+                    currentTime: video.currentTime,
+                    t: Date.now()
+                });
+                
+                if (eventType === 'play') {
+                    videoStartTime = Date.now();
+                } else if (eventType === 'pause' || eventType === 'ended') {
+                    if (videoStartTime) {
+                        behavioralData.timings.videoWatchTime += (Date.now() - videoStartTime);
+                        videoStartTime = null;
+                    }
+                }
+            });
+        });
+
+        // Replay button tracking
+        document.getElementById('replay-btn').addEventListener('click', () => {
+            video.currentTime = 0;
+            video.play();
+        });
+
+        // ========================================
+        // FORM SUBMISSION WITH BEHAVIORAL DATA
+        // ========================================
+        
+        const form = document.getElementById('captchaForm');
+        const submitBtn = document.getElementById('submit-btn');
+        const resultDiv = document.getElementById('result-message');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const answer = document.getElementById('captcha').value.trim();
+            
+            if (!answer) {
+                showError('Please enter an answer');
+                return;
+            }
+
+            // Calculate total time
+            behavioralData.timings.totalTime = Date.now() - behavioralData.timings.pageLoadTime;
+            
+            // Set loading state
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/validate-captcha', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        answer: answer,
+                        behavioral: behavioralData
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showSuccess(data.message, data.details);
+                } else {
+                    showError(data.message, data.details);
+                }
+                
+            } catch (error) {
+                console.error('Submission error:', error);
+                showError('Network error. Please try again.');
+            } finally {
+                submitBtn.classList.remove('loading');
+                submitBtn.disabled = false;
+            }
+        });
+
+        function showSuccess(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#d4edda';
+            resultDiv.style.color = '#155724';
+            resultDiv.style.border = '1px solid #c3e6cb';
+            
+            let html = `<strong>✓ ${message}</strong>`;
+            if (details) {
+                html += `<div style="margin-top:10px; font-size:0.9em;">
+                    <div>Human Confidence: ${details.human_confidence}%</div>
+                    <div>Video Answer: ${details.video_correct ? '✓ Correct' : '✗ Incorrect'}</div>
+                    <div>Final Score: ${details.final_score}%</div>
+                </div>`;
+            }
+            
+            resultDiv.innerHTML = html;
+            
+            // Redirect after success (optional)
+            setTimeout(() => {
+                // window.location.href = '/dashboard';
+            }, 2000);
+        }
+
+        function showError(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#f8d7da';
+            resultDiv.style.color = '#721c24';
+            resultDiv.style.border = '1px solid #f5c6cb';
+            
+            let html = `<strong>✗ ${message}</strong>`;
+            if (details) {
+                html += `<div style="margin-top:10px; font-size:0.9em;">
+                    <div>Human Confidence: ${details.human_confidence}%</div>
+                    <div>Suspicious Indicators: ${details.suspicious_reasons?.join(', ') || 'None'}</div>
+                </div>`;
+            }
+            
+            resultDiv.innerHTML = html;
+        }
+
+        // Prevent accidental page navigation
+        window.addEventListener('beforeunload', (e) => {
+            if (behavioralData.mouseMoves.length > 10) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    </script>
 </body>
 </html>
