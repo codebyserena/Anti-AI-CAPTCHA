@@ -5,6 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verify Identity</title>
     <link rel="stylesheet" href="../static/style.css">
+    <style>
+        /* Override default card width for larger form */
+        .login-card {
+            max-width: 950px !important; /* Increased from 800px */
+            width: 95% !important;
+            padding: 50px 60px !important; /* Increased padding */
+        }
+
+        /* Make instruction image wider and bigger */
+        .captcha-instruction-img {
+            border-radius: 12px;
+            width: 100% !important;
+            max-width: 750px !important; /* Increased from 650px */
+            height: auto;
+            box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.4);
+            margin: 10px 0;
+        }
+
+        /* Make video wider and bigger */
+        .captcha-video {
+            width: 100% !important;
+            max-width: 600px !important; /* Increased from 500px */
+            border-radius: 12px;
+            box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Better spacing for larger form */
+        .form-section {
+            margin: 30px 0; /* Increased from 25px */
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1000px) {
+            .login-card {
+                max-width: 90% !important;
+                padding: 40px 35px !important;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .login-card {
+                max-width: 95% !important;
+                padding: 30px 25px !important;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .login-card {
+                padding: 20px 15px !important;
+            }
+
+            .captcha-instruction-img {
+                max-width: 100% !important;
+            }
+
+            .captcha-video {
+                max-width: 100% !important;
+            }
+        }
+    </style>
 </head>
 <body>
     <div class="neural-background">
@@ -34,32 +94,32 @@
                 <h1>Human Verification</h1>
                 <p>Complete the security challenge</p>
             </div>
-            
+
             <form class="login-form" id="captchaForm">
                 <!-- Noisy instruction image -->
-                <div style="display:flex; justify-content:center; margin:20px 0;">
+                <div class="form-section" style="display:flex; justify-content:center;">
                     <img src="/captcha"
                          alt="Captcha"
-                         style="border-radius:10px; width:260px; height:auto; box-shadow:0px 0px 15px rgba(0,0,0,0.3);">
+                         class="captcha-instruction-img">
                 </div>
-                
+
                 <!-- Video CAPTCHA -->
-                <div style="display:flex; justify-content:center; margin:20px 0;">
-                    <video id="captcha-video" width="300" controls>
+                <div class="form-section" style="display:flex; justify-content:center;">
+                    <video id="captcha-video" class="captcha-video" controls>
                         <source src="/captcha-video" type="video/mp4">
                         Your browser does not support HTML5 video.
                     </video>
                 </div>
-                
+
                 <!-- Replay button -->
-                <div style="display:flex; justify-content:center; margin:10px 0;">
-                    <button type="button" id="replay-btn" style="padding:8px 16px; background:#4CAF50; color:white; border:none; border-radius:4px; cursor:pointer;">
-                        Replay Video
+                <div class="form-section" style="display:flex; justify-content:center;">
+                    <button type="button" id="replay-btn" style="padding:10px 24px; background:#4CAF50; color:white; border:none; border-radius:6px; cursor:pointer; font-size:15px; transition: all 0.3s;">
+                        🔄 Replay Video
                     </button>
                 </div>
-                
+
                 <!-- Answer input -->
-                <div class="smart-field" data-field="captcha">
+                <div class="smart-field" data-field="captcha" style="margin-top: 30px;">
                     <div class="field-background"></div>
                     <input type="text" id="captcha" name="captcha" required autocomplete="off">
                     <label for="captcha">Enter your answer</label>
@@ -69,9 +129,9 @@
                     <div class="field-completion"></div>
                     <span class="error-message" id="captchaError"></span>
                 </div>
-                
+
                 <!-- Submit button -->
-                <button type="submit" class="neural-button" id="submit-btn">
+                <button type="submit" class="neural-button" id="submit-btn" style="margin-top: 25px;">
                     <div class="button-bg"></div>
                     <span class="button-text">Verify Access</span>
                     <div class="button-loader">
@@ -84,7 +144,7 @@
                     <div class="button-glow"></div>
                 </button>
             </form>
-            
+
             <!-- Result message area -->
             <div id="result-message" style="margin-top:20px; padding:15px; border-radius:8px; display:none;"></div>
         </div>
@@ -94,7 +154,7 @@
         // ========================================
         // BEHAVIORAL TRACKING (SILENT BACKGROUND)
         // ========================================
-        
+
         const behavioralData = {
             mouseMoves: [],
             clicks: [],
@@ -125,13 +185,13 @@
                 behavioralData.timings.firstInteraction = Date.now();
                 firstInteraction = false;
             }
-            
+
             behavioralData.mouseMoves.push({
                 x: e.clientX,
                 y: e.clientY,
                 t: Date.now()
             });
-            
+
             // Limit array size to prevent memory issues
             if (behavioralData.mouseMoves.length > 3000) {
                 behavioralData.mouseMoves.shift();
@@ -191,7 +251,7 @@
 
         // Video interaction tracking
         const video = document.getElementById('captcha-video');
-        
+
         ['play', 'pause', 'ended', 'seeked'].forEach(eventType => {
             video.addEventListener(eventType, () => {
                 behavioralData.videoEvents.push({
@@ -199,7 +259,7 @@
                     currentTime: video.currentTime,
                     t: Date.now()
                 });
-                
+
                 if (eventType === 'play') {
                     videoStartTime = Date.now();
                 } else if (eventType === 'pause' || eventType === 'ended') {
@@ -217,19 +277,30 @@
             video.play();
         });
 
+        // Add hover effect to replay button
+        const replayBtn = document.getElementById('replay-btn');
+        replayBtn.addEventListener('mouseenter', () => {
+            replayBtn.style.background = '#45a049';
+            replayBtn.style.transform = 'scale(1.05)';
+        });
+        replayBtn.addEventListener('mouseleave', () => {
+            replayBtn.style.background = '#4CAF50';
+            replayBtn.style.transform = 'scale(1)';
+        });
+
         // ========================================
         // FORM SUBMISSION WITH BEHAVIORAL DATA
         // ========================================
-        
+
         const form = document.getElementById('captchaForm');
         const submitBtn = document.getElementById('submit-btn');
         const resultDiv = document.getElementById('result-message');
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            
+
             const answer = document.getElementById('captcha').value.trim();
-            
+
             if (!answer) {
                 showError('Please enter an answer');
                 return;
@@ -237,7 +308,7 @@
 
             // Calculate total time
             behavioralData.timings.totalTime = Date.now() - behavioralData.timings.pageLoadTime;
-            
+
             // Set loading state
             submitBtn.classList.add('loading');
             submitBtn.disabled = true;
@@ -255,7 +326,7 @@
                 });
 
                 const data = await response.json();
-                
+
                 if (data.status === 'success') {
                     showSuccess(data.message, data.details);
                     const vid = document.querySelector("video");
@@ -265,8 +336,8 @@
                         vid.load();
                     }
                     setTimeout(() => {
-                    window.location.href = data.redirect || '/dashboard';
-                }, 1500);
+                        window.location.href = data.redirect || '/dashboard';
+                    }, 1500);
                 } else if (data.status === 'escalate') {
                     // Redirect to illusion CAPTCHA
                     showWarning(data.message);
@@ -276,7 +347,7 @@
                 } else {
                     showError(data.message, data.details);
                 }
-                
+
             } catch (error) {
                 console.error('Submission error:', error);
                 showError('Network error. Please try again.');
@@ -291,7 +362,7 @@
             resultDiv.style.background = '#d4edda';
             resultDiv.style.color = '#155724';
             resultDiv.style.border = '1px solid #c3e6cb';
-            
+
             let html = `<strong>✓ ${message}</strong>`;
             if (details) {
                 html += `<div style="margin-top:10px; font-size:0.9em;">
@@ -300,14 +371,10 @@
                     <div>Final Score: ${details.final_score}%</div>
                 </div>`;
             }
-            
+
             resultDiv.innerHTML = html;
-            
-            // Redirect after success (optional)
-            setTimeout(() => {
-                // window.location.href = '/dashboard';
-            }, 2000);
         }
+
         function showWarning(message) {
             resultDiv.style.display = 'block';
             resultDiv.style.background = '#fff3cd';
