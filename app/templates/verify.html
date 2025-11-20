@@ -306,6 +306,9 @@
                 return;
             }
 
+            // Mark that we're submitting - don't show leave warning
+            isSubmitting = true;
+
             // Calculate total time
             behavioralData.timings.totalTime = Date.now() - behavioralData.timings.pageLoadTime;
 
@@ -346,11 +349,14 @@
                     }, 2000);
                 } else {
                     showError(data.message, data.details);
+                    // Reset submitting flag if there's an error
+                    isSubmitting = false;
                 }
 
             } catch (error) {
                 console.error('Submission error:', error);
                 showError('Network error. Please try again.');
+                isSubmitting = false; // Reset on error
             } finally {
                 submitBtn.classList.remove('loading');
                 submitBtn.disabled = false;
@@ -389,7 +395,7 @@
             resultDiv.style.background = '#f8d7da';
             resultDiv.style.color = '#721c24';
             resultDiv.style.border = '1px solid #f5c6cb';
-            
+
             let html = `<strong>✗ ${message}</strong>`;
             if (details) {
                 html += `<div style="margin-top:10px; font-size:0.9em;">
@@ -397,13 +403,16 @@
                     <div>Suspicious Indicators: ${details.suspicious_reasons?.join(', ') || 'None'}</div>
                 </div>`;
             }
-            
+
             resultDiv.innerHTML = html;
         }
 
-        // Prevent accidental page navigation
+        // Prevent accidental page navigation (but not during form submission)
+        let isSubmitting = false;
+
         window.addEventListener('beforeunload', (e) => {
-            if (behavioralData.mouseMoves.length > 10) {
+            // Only show warning if user has interacted AND is not submitting
+            if (behavioralData.mouseMoves.length > 10 && !isSubmitting) {
                 e.preventDefault();
                 e.returnValue = '';
             }
