@@ -72,33 +72,41 @@ def validate_captcha():
         # Combined scoring logic
         video_score = 100 if video_correct else 0
         final_score = (video_score * 0.6) + (human_confidence * 0.4) # change this for fine-tuning
+
+
         
         # ESCALATION LOGIC: If video correct but behavior suspicious, escalate
         if video_correct and human_confidence < 50: # change this for fine-tuning
             # Store data in session for illusion challenge
             session['escalated'] = True
             session['first_attempt'] = {
-                'human_confidence': human_confidence,
-                'video_correct': video_correct,
-                'final_score': final_score
+                    'human_confidence': float(human_confidence),
+                    'video_correct': bool(video_correct),
+                    'final_score': float(final_score)
             }
-            
-            return jsonify({
-                "status": "escalate",
-                "message": "Unusual activity detected. Additional verification required.",
-                "redirect": "/illusion-captcha",
-                "details": {
-                    "video_correct": video_correct,
-                    "human_confidence": human_confidence,
-                    "reason": "Suspicious behavioral patterns detected"
+
+            try:
+                response = {
+                    "status": "escalate",
+                    "message": "Unusual activity detected. Additional verification required.",
+                    "redirect": "/illusion-captcha",
+                    "details": {
+                        "video_correct": bool(video_correct),
+                        "human_confidence": float(human_confidence),
+                        "reason": "Suspicious behavioral patterns detected"
+                    }
                 }
-            })
-        
+                return jsonify(response)
+            except Exception as e:
+                print("JSON ERROR:", e)
+                return jsonify({"error": str(e)}), 500
+
         # Normal pass
         if final_score >= 70 and video_correct:
             return jsonify({
                 "status": "success",
                 "message": "Verification successful! Access granted.",
+                "redirect": "/dashboard",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": human_confidence,
@@ -106,7 +114,7 @@ def validate_captcha():
                     "behavioral_breakdown": behavioral_analysis['detailed_scores']
                 }
             })
-        
+
         # Wrong answer but human-like behavior - allow retry
         elif not video_correct and human_confidence >= 60:
             return jsonify({
@@ -119,7 +127,7 @@ def validate_captcha():
                     "allow_retry": True
                 }
             })
-        
+
         # Both failed
         else:
             return jsonify({

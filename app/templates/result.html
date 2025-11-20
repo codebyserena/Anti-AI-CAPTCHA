@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verification Complete</title>
+    <link rel="stylesheet" href="../static/style.css">
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background: #0d0f14;
+            color: #e4e4e4;
+            font-family: Arial, sans-serif;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.4);
+            backdrop-filter: blur(10px);
+            width: 380px;
+        }
+
+        .success-icon {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            border-radius: 50%;
+            border: 3px solid #4CAF50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 45px;
+            color: #4CAF50;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .go-btn {
+            margin-top: 25px;
+            padding: 12px 22px;
+            background: #4CAF50;
+            border: none;
+            color: white;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .go-btn:hover {
+            background: #43a047;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="result-card">
+        <div class="success-icon">✓</div>
+
+        <h1>{{ message }}</h1>
+        <p>Your identity has been successfully verified.</p>
+
+        <button class="go-btn" onclick="window.location.href='/'">
+            Go to Home
+        </button>
+    </div>
+
+</body>
+</html>

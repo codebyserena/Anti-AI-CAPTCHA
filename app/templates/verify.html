@@ -258,6 +258,15 @@
                 
                 if (data.status === 'success') {
                     showSuccess(data.message, data.details);
+                    const vid = document.querySelector("video");
+                    if (vid) {
+                        vid.pause();
+                        vid.removeAttribute("src");
+                        vid.load();
+                    }
+                    setTimeout(() => {
+                    window.location.href = data.redirect || '/dashboard';
+                }, 1500);
                 } else if (data.status === 'escalate') {
                     // Redirect to illusion CAPTCHA
                     showWarning(data.message);
@@ -298,6 +307,14 @@
             setTimeout(() => {
                 // window.location.href = '/dashboard';
             }, 2000);
+        }
+        function showWarning(message) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#fff3cd';
+            resultDiv.style.color = '#856404';
+            resultDiv.style.border = '1px solid #ffeeba';
+
+            resultDiv.innerHTML = `<strong>⚠ ${message}</strong>`;
         }
 
         function showError(message, details) {
