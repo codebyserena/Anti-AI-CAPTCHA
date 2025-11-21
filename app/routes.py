@@ -151,7 +151,7 @@ def validate_captcha():
         final_score = (video_score * 0.6) + (human_confidence * 0.4)  # Adjust weights as needed
 
         # ESCALATION LOGIC: If video correct but behavior suspicious, escalate
-        if video_correct and human_confidence < 50:
+        if video_correct and human_confidence < 99:  # Threshold for escalation
             # Store data in session for illusion challenge
             session['escalated'] = True
             session['first_attempt'] = {
@@ -274,6 +274,7 @@ def illusion_image(illusion_id):
 def validate_illusion():
     """
     Validate answer to illusion CAPTCHA
+    Failed attempts result in permanent rejection - NO RETRY
     """
     try:
         data = request.get_json()
@@ -291,7 +292,7 @@ def validate_illusion():
         is_correct, correct_answer = illusion_captcha.validate_answer(challenge_id, user_answer)
 
         if is_correct:
-            # Passed illusion CAPTCHA - clear escalation flag
+            # Passed illusion CAPTCHA - clear escalation flag and grant access
             first_attempt = session.get('first_attempt', {})
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
@@ -309,14 +310,23 @@ def validate_illusion():
                 }
             })
         else:
-            # Failed illusion CAPTCHA
+            # Failed illusion CAPTCHA - PERMANENT REJECTION, NO RETRY
+            first_attempt = session.get('first_attempt', {})
+
+            # Clear all session data
+            session.pop('escalated', None)
+            session.pop('current_illusion_challenge', None)
+            session.pop('current_challenge', None)
+            session.pop('first_attempt', None)
+
             return jsonify({
-                "status": "error",
-                "message": "Incorrect answer. Please try again.",
+                "status": "rejected",
+                "message": "Verification failed. Access denied.",
+                "redirect": "/result-rejected",
                 "details": {
                     "illusion_correct": False,
-                    "correct_answer": correct_answer,
-                    "hint": "Look carefully at the image. Optical illusions can be tricky!"
+                    "reason": "Failed secondary verification challenge",
+                    "original_scores": first_attempt
                 }
             })
 
@@ -350,8 +360,17 @@ def captcha_video():
 
 @main.route("/dashboard")
 def dashboard():
-    """Placeholder dashboard page after successful verification"""
+    """Dashboard page after successful verification"""
     return render_template("result.html", message="Access Granted! Welcome to the system.")
+
+
+@main.route("/result-rejected")
+def result_rejected():
+    """Rejection page for failed verification attempts"""
+    return render_template("result.html",
+                           message="Access Denied",
+                           status="rejected",
+                           details="Verification failed. You have been identified as a potential bot or automated system.")
 
 
 # Optional: Analytics endpoint
