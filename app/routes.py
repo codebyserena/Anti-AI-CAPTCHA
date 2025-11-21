@@ -151,7 +151,7 @@ def validate_captcha():
         final_score = (video_score * 0.6) + (human_confidence * 0.4)  # Adjust weights as needed
 
         # ESCALATION LOGIC: If video correct but behavior suspicious, escalate
-        if video_correct and human_confidence < 99:  # Threshold for escalation
+        if video_correct and human_confidence < 50:  # Threshold for escalation
             # Store data in session for illusion challenge
             session['escalated'] = True
             session['first_attempt'] = {
