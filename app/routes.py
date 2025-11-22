@@ -17,7 +17,7 @@ illusion_captcha = IllusionCaptcha()
 # Load video dataset
 def load_video_dataset():
     """Load video dataset from JSON file"""
-    dataset_path = os.path.join(current_app.root_path, "dataset", "videoDataset.json")
+    dataset_path = os.path.join(current_app.root_path, "dataset","videos","videoDataset.json")
     try:
         with open(dataset_path, 'r') as f:
             return json.load(f)
@@ -56,7 +56,7 @@ def get_random_video_challenge():
         'question_id': question_data['id'],
         'question': question_data['question'],
         'answer': question_data['answer'],
-        'difficulty': question_data.get('difficulty', 'medium')
+        'difficulty': question_data.get('easy')
     }
 
 
@@ -350,7 +350,7 @@ def captcha_video():
     else:
         video_filename = challenge['video_filename']
 
-    video_path = os.path.join(current_app.root_path, "dataset", video_filename)
+    video_path = os.path.join(current_app.root_path, "dataset","videos",video_filename)
 
     if os.path.exists(video_path):
         return send_file(video_path, mimetype="video/mp4")
