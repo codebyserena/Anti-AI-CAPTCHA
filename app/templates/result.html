@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verification Result</title>
+    <link rel="stylesheet" href="../static/style.css">
+    <style>
+        .result-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .result-card {
+            background: rgba(30, 41, 59, 0.95);
+            border-radius: 20px;
+            padding: 50px;
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: scaleIn 0.5s ease-out;
+        }
+
+        .result-icon.success {
+            color: #4ade80;
+        }
+
+        .result-icon.rejected {
+            color: #ef4444;
+        }
+
+        .result-title {
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        .result-title.success {
+            color: #4ade80;
+        }
+
+        .result-title.rejected {
+            color: #ef4444;
+        }
+
+        .result-message {
+            font-size: 18px;
+            color: #cbd5e1;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .result-details {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .result-details p {
+            color: #94a3b8;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .action-button {
+            display: inline-block;
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 16px;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+        }
+
+        .action-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-button.rejected {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+        }
+
+        .action-button.rejected:hover {
+            box-shadow: 0 10px 25px rgba(100, 116, 139, 0.4);
+        }
+
+        @keyframes scaleIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-card > * {
+            animation: fadeIn 0.6s ease-out forwards;
+            opacity: 0;
+        }
+
+        .result-card > *:nth-child(1) { animation-delay: 0.1s; }
+        .result-card > *:nth-child(2) { animation-delay: 0.2s; }
+        .result-card > *:nth-child(3) { animation-delay: 0.3s; }
+        .result-card > *:nth-child(4) { animation-delay: 0.4s; }
+        .result-card > *:nth-child(5) { animation-delay: 0.5s; }
+    </style>
+</head>
+<body>
+    <div class="neural-background">
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+    </div>
+
+    <div class="result-container">
+        <div class="result-card">
+            {% if status == 'rejected' %}
+                <div class="result-icon rejected">⛔</div>
+                <h1 class="result-title rejected">Access Denied</h1>
+                <p class="result-message">{{ message }}</p>
+
+                {% if details %}
+                <div class="result-details">
+                    <p><strong>Reason:</strong> {{ details }}</p>
+                    <p style="margin-top: 15px; color: #94a3b8;">
+                        Our system detected patterns consistent with automated access.
+                        If you believe this is an error, please contact support.
+                    </p>
+                </div>
+                {% endif %}
+
+                <a href="/" class="action-button rejected">Return to Login</a>
+            {% else %}
+                <div class="result-icon success">✓</div>
+                <h1 class="result-title success">Success!</h1>
+                <p class="result-message">{{ message }}</p>
+
+                <div class="result-details">
+                    <p>✓ Identity verified successfully</p>
+                    <p>✓ Human behavior patterns confirmed</p>
+                    <p>✓ Access granted to secure area</p>
+                </div>
+
+                <a href="/dashboard" class="action-button">Continue to Dashboard</a>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

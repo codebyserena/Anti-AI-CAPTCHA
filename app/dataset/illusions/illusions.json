@@ -1,0 +1,102 @@
+[
+  {
+    "id": "muller_lyer",
+    "name": "Müller-Lyer Illusion",
+    "image": "muller_lyer.png",
+    "difficulty": "easy",
+    "description": "Two horizontal lines with arrows pointing in/out that appear different lengths but are the same length.",
+    "question": "Which horizontal line is longer?",
+    "options": ["Line A", "Line B", "They are the same length"],
+    "correct": "They are the same length"
+  },
+  {
+    "id": "duck_rabbit",
+    "name": "Duck-Rabbit Illusion",
+    "image": "duck_rabbit.png",
+    "difficulty": "easy",
+    "description": "Ambiguous figure that looks like both a duck and a rabbit (classic gestalt psychology example).",
+    "question": "What do you see in this image?",
+    "options": ["Only a duck", "Only a rabbit", "Both a duck and a rabbit", "Neither"],
+    "correct": "Both a duck and a rabbit"
+  },
+  {
+    "id": "ebbinghaus",
+    "name": "Ebbinghaus Illusion",
+    "image": "ebbinghaus.png",
+    "difficulty": "easy",
+    "description": "Two identical circles surrounded by different sized circles; context affects size perception.",
+    "question": "Which center circle is larger?",
+    "options": ["Left circle", "Right circle", "They are the same size"],
+    "correct": "They are the same size"
+  },
+  {
+    "id": "ponzo_illusion",
+    "name": "Ponzo Illusion",
+    "image": "ponzo.png",
+    "difficulty": "easy",
+    "description": "Two identical horizontal lines placed on converging lines; top line appears longer due to perspective.",
+    "question": "Which horizontal line is longer?",
+    "options": ["Top line", "Bottom line", "They are the same length"],
+    "correct": "They are the same length"
+  },
+  {
+    "id": "penrose_triangle",
+    "name": "Penrose Triangle",
+    "image": "penrose_triangle.png",
+    "difficulty": "medium",
+    "description": "Impossible triangle that cannot exist in 3D space (impossible object).",
+    "question": "Is this triangle possible to build in real 3D space?",
+    "options": ["Yes", "No"],
+    "correct": "No"
+  },
+  {
+    "id": "kanizsa_triangle",
+    "name": "Kanizsa Triangle",
+    "image": "kanizsa_triangle.png",
+    "difficulty": "medium",
+    "description": "Illusory white triangle formed by pac-man shaped figures, testing illusory contour perception.",
+    "question": "How many complete triangles do you see?",
+    "options": ["0", "1", "2", "3"],
+    "correct": "2"
+  },
+  {
+    "id": "cafe_wall",
+    "name": "Café Wall Illusion",
+    "image": "cafe_wall.png",
+    "difficulty": "medium",
+    "description": "Parallel horizontal lines appear tilted due to offset black/white squares.",
+    "question": "Are the horizontal lines parallel or slanted?",
+    "options": ["Parallel", "Slanted upward", "Slanted downward", "Curved"],
+    "correct": "Parallel"
+  },
+  {
+    "id": "necker_cube",
+    "name": "Necker Cube",
+    "image": "necker_cube.png",
+    "difficulty": "medium",
+    "description": "Wire-frame cube with ambiguous perspective where faces alternate between front/back.",
+    "question": "Which face of the cube is facing you?",
+    "options": ["Top-left face", "Bottom-right face", "Both (it alternates)", "Neither"],
+    "correct": "Both (it alternates)"
+  },
+  {
+    "id": "rotating_snakes",
+    "name": "Rotating Snakes",
+    "image": "rotating_snakes.png",
+    "difficulty": "hard",
+    "description": "Static image that appears to rotate; peripheral drift illusion.",
+    "question": "Are the circles actually rotating?",
+    "options": ["Yes, they are animated", "No, it is a still image"],
+    "correct": "No, it is a still image"
+  },
+  {
+    "id": "checker_shadow",
+    "name": "Checker Shadow Illusion",
+    "image": "checker_shadow.png",
+    "difficulty": "hard",
+    "description": "Two squares are the same color but appear different; tests color constancy.",
+    "question": "What color are squares A and B?",
+    "options": ["A is lighter than B", "B is lighter than A", "They are the same shade"],
+    "correct": "They are the same shade"
+  }
+]

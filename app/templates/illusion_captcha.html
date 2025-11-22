@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Additional Verification Required</title>
+    <link rel="stylesheet" href="../static/style.css">
+    <style>
+        .login-card {
+            max-width: 900px !important;
+            width: 95% !important;
+            padding: 50px 60px !important;
+        }
+
+        .illusion-image {
+            width: 100%;
+            max-width: 600px;
+            height: auto;
+            border-radius: 12px;
+            box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.3);
+            margin: 20px 0;
+        }
+
+        .challenge-description {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 1000px) {
+            .login-card {
+                max-width: 90% !important;
+                padding: 40px 35px !important;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .login-card {
+                max-width: 95% !important;
+                padding: 30px 25px !important;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .login-card {
+                padding: 20px 15px !important;
+            }
+
+            .illusion-image {
+                max-width: 100% !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="neural-background">
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+    </div>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="ai-glow"></div>
+            <div class="login-header">
+                <div class="ai-logo">
+                    <div class="logo-core">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="logo-rings">
+                        <div class="ring ring-1"></div>
+                        <div class="ring ring-2"></div>
+                        <div class="ring ring-3"></div>
+                    </div>
+                </div>
+                <h1>⚠️ Additional Verification Required</h1>
+                <p style="color: #fbbf24; font-weight: 500;">Suspicious activity detected - Complete advanced challenge</p>
+            </div>
+
+            <div class="challenge-description">
+                <strong style="color: #fff;">{{ challenge.question }}</strong>
+                <p style="margin-top: 10px; font-size: 14px;">
+                    This is a visual perception challenge. Look carefully at the image and provide your answer.
+                    <span style="color: #fbbf24; font-weight: 600;">⚠️ Warning: You have only ONE attempt.</span>
+                </p>
+            </div>
+
+            <form class="login-form" id="illusionForm">
+                <!-- Illusion Image -->
+                <div style="display:flex; justify-content:center; margin:20px 0;">
+                    <img src="/illusion-image/{{ challenge.id }}"
+                         alt="Illusion Challenge"
+                         class="illusion-image">
+                </div>
+
+                <!-- Answer input -->
+                <div class="smart-field" data-field="answer" style="margin-top: 30px;">
+                    <div class="field-background"></div>
+                    <input type="text" id="answer" name="answer" required autocomplete="off">
+                    <label for="answer">Enter your answer</label>
+                    <div class="ai-indicator">
+                        <div class="ai-pulse"></div>
+                    </div>
+                    <div class="field-completion"></div>
+                    <span class="error-message" id="answerError"></span>
+                </div>
+
+                <input type="hidden" id="challenge-id" value="{{ challenge.id }}">
+
+                <!-- Submit button -->
+                <button type="submit" class="neural-button" id="submit-btn" style="margin-top: 25px;">
+                    <div class="button-bg"></div>
+                    <span class="button-text">Submit Answer</span>
+                    <div class="button-loader">
+                        <div class="neural-spinner">
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                            <div class="spinner-segment"></div>
+                        </div>
+                    </div>
+                    <div class="button-glow"></div>
+                </button>
+            </form>
+
+            <!-- Result message area -->
+            <div id="result-message" style="margin-top:20px; padding:15px; border-radius:8px; display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('illusionForm');
+        const submitBtn = document.getElementById('submit-btn');
+        const resultDiv = document.getElementById('result-message');
+        let isSubmitting = false;
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const answer = document.getElementById('answer').value.trim();
+            const challengeId = document.getElementById('challenge-id').value;
+
+            if (!answer) {
+                showError('Please enter an answer');
+                return;
+            }
+
+            // Mark that we're submitting
+            isSubmitting = true;
+
+            // Set loading state
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/validate-illusion', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        challenge_id: challengeId,
+                        answer: answer
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    showSuccess(data.message);
+                    setTimeout(() => {
+                        window.location.href = data.redirect || '/dashboard';
+                    }, 1500);
+                } else if (data.status === 'rejected') {
+                    // PERMANENT REJECTION - redirect immediately
+                    showRejection(data.message);
+                    setTimeout(() => {
+                        window.location.href = data.redirect || '/result-rejected';
+                    }, 2000);
+                } else {
+                    // Any other error status also leads to rejection
+                    showRejection('Verification failed. Access denied.');
+                    setTimeout(() => {
+                        window.location.href = '/result-rejected';
+                    }, 2000);
+                }
+
+            } catch (error) {
+                console.error('Submission error:', error);
+                showError('Network error occurred.');
+                isSubmitting = false;
+            } finally {
+                if (!isSubmitting) {
+                    submitBtn.classList.remove('loading');
+                    submitBtn.disabled = false;
+                }
+            }
+        });
+
+        function showSuccess(message) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#d4edda';
+            resultDiv.style.color = '#155724';
+            resultDiv.style.border = '1px solid #c3e6cb';
+            resultDiv.innerHTML = `<strong>✓ ${message}</strong>`;
+        }
+
+        function showRejection(message) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#f8d7da';
+            resultDiv.style.color = '#721c24';
+            resultDiv.style.border = '1px solid #f5c6cb';
+            resultDiv.innerHTML = `<strong>⛔ ${message}</strong><br><small>Redirecting...</small>`;
+        }
+
+        function showError(message) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#f8d7da';
+            resultDiv.style.color = '#721c24';
+            resultDiv.style.border = '1px solid #f5c6cb';
+            resultDiv.innerHTML = `<strong>✗ ${message}</strong>`;
+        }
+
+        // Prevent accidental page navigation
+        window.addEventListener('beforeunload', (e) => {
+            if (!isSubmitting && document.getElementById('answer').value.length > 0) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    </script>
+</body>
+</html>
