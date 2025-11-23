@@ -102,16 +102,31 @@
                 </div>
 
                 <!-- Answer input -->
-                <div class="smart-field" data-field="answer" style="margin-top: 30px;">
-                    <div class="field-background"></div>
-                    <input type="text" id="answer" name="answer" required autocomplete="off">
-                    <label for="answer">Enter your answer</label>
-                    <div class="ai-indicator">
-                        <div class="ai-pulse"></div>
+<!--                <div class="smart-field" data-field="answer" style="margin-top: 30px;">-->
+<!--                    <div class="field-background"></div>-->
+<!--                    <input type="text" id="answer" name="answer" required autocomplete="off">-->
+<!--                    <label for="answer">Enter your answer</label>-->
+<!--                    <div class="ai-indicator">-->
+<!--                        <div class="ai-pulse"></div>-->
+<!--                    </div>-->
+<!--                    <div class="field-completion"></div>-->
+<!--                    <span class="error-message" id="answerError"></span>-->
+<!--                </div>-->
+
+                <div id="options-container" style="margin: 20px 0;">
+                        {% for option in challenge.shuffled_options %}
+                        <label style="display: block; padding: 12px; margin: 8px 0; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; transition: all 0.3s;"
+                               onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                               onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                            <input type="radio"
+                                   name="answer"
+                                   value="{{ option }}"
+                                   required
+                                   style="margin-right: 10px;">
+                            <span style="color: #e0e0e0;">{{ option }}</span>
+                        </label>
+                        {% endfor %}
                     </div>
-                    <div class="field-completion"></div>
-                    <span class="error-message" id="answerError"></span>
-                </div>
 
                 <input type="hidden" id="challenge-id" value="{{ challenge.id }}">
 
@@ -144,11 +159,11 @@
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            const answer = document.getElementById('answer').value.trim();
+            const selectedAnswer = document.querySelector('input[name="answer"]:checked');
             const challengeId = document.getElementById('challenge-id').value;
 
-            if (!answer) {
-                showError('Please enter an answer');
+            if (!selectedAnswer) {
+                showError('Please select an answer');
                 return;
             }
 
@@ -167,7 +182,7 @@
                     },
                     body: JSON.stringify({
                         challenge_id: challengeId,
-                        answer: answer
+                        answer: selectedAnswer.value
                     })
                 });
 
