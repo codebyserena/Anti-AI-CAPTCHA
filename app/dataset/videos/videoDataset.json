@@ -6,7 +6,7 @@
         {
           "id": "0x0_q1",
           "question": "Count all the balls in the video",
-          "answer": "8",
+          "answer": "5",
           "difficulty": "easy"
         }
       ]
@@ -16,8 +16,8 @@
       "questions": [
         {
           "id": "0x1_q1",
-          "question": "Count the pink balls in the video",
-          "answer": "1",
+          "question": "Count the dark blue balls in the video",
+          "answer": "2",
           "difficulty": "easy"
         }
       ]
@@ -27,8 +27,8 @@
       "questions": [
         {
           "id": "0x2_q1",
-          "question": "Count all the balls in the video",
-          "answer": "8",
+          "question": "Count the number of cubes in the video",
+          "answer": "5",
           "difficulty": "easy"
         }
       ]
@@ -39,7 +39,7 @@
         {
           "id": "0x3_q1",
           "question": "Count all the balls in the video",
-          "answer": "8",
+          "answer": "4",
           "difficulty": "easy"
         }
       ]
@@ -50,8 +50,8 @@
       "questions": [
         {
           "id": "0x4_q1",
-          "question": "Count all the balls in the video",
-          "answer": "11",
+          "question": "Count all the red balls in the video",
+          "answer": "1",
           "difficulty": "easy"
         }
       ]
@@ -63,7 +63,7 @@
         {
           "id": "0x5_q1",
           "question": "Count all the balls in the video",
-          "answer": "11",
+          "answer": "6",
           "difficulty": "easy"
         }
       ]
@@ -74,7 +74,7 @@
       "questions": [
         {
           "id": "0x6_q1",
-          "question": "Count the blue balls in the video",
+          "question": "Count the dark blue balls in the video",
           "answer": "2",
           "difficulty": "easy"
         }
@@ -86,8 +86,8 @@
       "questions": [
         {
           "id": "0x7_q1",
-          "question": "Count the yellow balls in the video",
-          "answer": "1",
+          "question": "Count the pink balls in the video",
+          "answer": "3",
           "difficulty": "easy"
         }
       ]
@@ -98,8 +98,8 @@
       "questions": [
         {
           "id": "0x8_q1",
-          "question": "Count all the balls in the video",
-          "answer": "9",
+          "question": "Count all the red balls in the video",
+          "answer": "1",
           "difficulty": "easy"
         }
       ]
@@ -110,8 +110,8 @@
       "questions": [
         {
           "id": "0x9_q1",
-          "question": "Count the purple balls in the video",
-          "answer": "1",
+          "question": "Count all the balls in the video",
+          "answer": "5",
           "difficulty": "easy"
         }
       ]
@@ -122,8 +122,8 @@
       "questions": [
         {
           "id": "0xa_q1",
-          "question": "Count how many pairs of balls are joined together in the video.",
-          "answer": "2",
+          "question": "Count all the balls in the video",
+          "answer": "6",
           "difficulty": "easy"
         }
       ]
@@ -133,8 +133,8 @@
       "questions": [
         {
           "id": "0xb_q1",
-          "question": "Count the black balls in the video",
-          "answer": "1",
+          "question": "Count all the balls in the video",
+          "answer": "5",
           "difficulty": "easy"
         }
       ]
@@ -144,8 +144,8 @@
       "questions": [
         {
           "id": "0xc_q1",
-          "question": "Count the green balls in the video",
-          "answer": "5",
+          "question": "Count all the balls in the video",
+          "answer": "6",
           "difficulty": "easy"
         }
       ]
@@ -156,7 +156,7 @@
         {
           "id": "0xd_q1",
           "question": "Count the red balls in the video",
-          "answer": "1",
+          "answer": "2",
           "difficulty": "easy"
         }
       ]
@@ -166,8 +166,8 @@
       "questions": [
         {
           "id": "0xe_q1",
-          "question": "Count the white balls in the video",
-          "answer": "2",
+          "question": "Count all the balls in the video",
+          "answer": "6",
           "difficulty": "easy"
         }
       ]
@@ -177,8 +177,8 @@
       "questions": [
         {
           "id": "0xf_q1",
-          "question": "Count the green balls in the video",
-          "answer": "2",
+          "question": "Count all the balls in the video",
+          "answer": "4",
           "difficulty": "easy"
         }
       ]
