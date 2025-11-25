@@ -449,3 +449,7 @@ def debug_challenge():
         'attempts_used': attempts,
         'attempts_remaining': 3 - attempts
     })
+
+@main.route("/ping")
+def ping():
+    return {"message":"Hello"}
