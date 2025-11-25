@@ -347,7 +347,21 @@
                     setTimeout(() => {
                         window.location.href = data.redirect;
                     }, 2000);
-                } else {
+
+                } else if (data.status === 'blocked') {
+                    // Handle blocked/max attempts status
+                    showBlocked(data.message, data.details);
+                    const vid = document.querySelector("video");
+                    if (vid) {
+                        vid.pause();
+                        vid.removeAttribute("src");
+                        vid.load();
+                    }
+                    // Redirect after showing message
+                    setTimeout(() => {
+                        window.location.href = data.redirect || '/result-rejected';
+                    }, 2000);
+                }  else {
                     showError(data.message, data.details);
                     // Reset submitting flag if there's an error
                     isSubmitting = false;
@@ -388,6 +402,22 @@
             resultDiv.style.border = '1px solid #ffeeba';
 
             resultDiv.innerHTML = `<strong>⚠ ${message}</strong>`;
+        }
+        function showBlocked(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#721c24'; // Dark red
+            resultDiv.style.color = '#ffffff';
+            resultDiv.style.border = '2px solid #f5c6cb';
+
+            let html = `<strong>🚫 ${message}</strong>`;
+            if (details) {
+                html += `<div style="margin-top:10px; font-size:0.9em;">
+                    <div>Attempts Used: ${details.attempts_used}/3</div>
+                    <div>Reason: ${details.reason || 'Maximum attempts exceeded'}</div>
+                </div>`;
+            }
+
+            resultDiv.innerHTML = html;
         }
 
         function showError(message, details) {

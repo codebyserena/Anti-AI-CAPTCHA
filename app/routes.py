@@ -17,7 +17,7 @@ illusion_captcha = IllusionCaptcha()
 # Load video dataset
 def load_video_dataset():
     """Load video dataset from JSON file"""
-    dataset_path = os.path.join(current_app.root_path, "dataset","videos","videoDataset.json")
+    dataset_path = os.path.join(current_app.root_path, "dataset", "videos", "videoDataset.json")
     try:
         with open(dataset_path, 'r') as f:
             return json.load(f)
@@ -96,6 +96,9 @@ def verify():
     challenge = get_random_video_challenge()
     session['current_challenge'] = challenge
 
+    # Initialize attempt counter
+    session['captcha_attempts'] = 0
+
     return render_template("verify.html")
 
 
@@ -109,6 +112,7 @@ def captcha():
         # If no challenge in session, create one
         challenge = get_random_video_challenge()
         session['current_challenge'] = challenge
+        session['captcha_attempts'] = 0
 
     question = challenge['question']
     captcha_text, image_bytes = generate_noisy_text_captcha(text=question)
@@ -120,6 +124,7 @@ def validate_captcha():
     """
     Enhanced validation combining video answer correctness with behavioral analysis
     Escalates to illusion CAPTCHA if suspicious behavior detected
+    LIMITED TO 3 ATTEMPTS - Redirects to rejection page after 3 failures
     """
     try:
         data = request.get_json()
@@ -135,6 +140,10 @@ def validate_captcha():
                 "status": "error",
                 "message": "Session expired. Please refresh the page."
             }), 400
+
+        # Initialize attempts counter if not exists
+        if 'captcha_attempts' not in session:
+            session['captcha_attempts'] = 0
 
         correct_answer = challenge['answer'].lower()
 
@@ -158,7 +167,8 @@ def validate_captcha():
                 'human_confidence': float(human_confidence),
                 'video_correct': bool(video_correct),
                 'final_score': float(final_score),
-                'challenge_id': challenge['question_id']
+                'challenge_id': challenge['question_id'],
+                'attempts_used': session['captcha_attempts']
             }
 
             try:
@@ -179,8 +189,9 @@ def validate_captcha():
 
         # Normal pass
         if final_score >= 70 and video_correct:
-            # Clear challenge from session
+            # Clear challenge and attempts from session
             session.pop('current_challenge', None)
+            session.pop('captcha_attempts', None)
 
             return jsonify({
                 "status": "success",
@@ -190,20 +201,48 @@ def validate_captcha():
                     "video_correct": video_correct,
                     "human_confidence": human_confidence,
                     "final_score": round(final_score, 1),
-                    "behavioral_breakdown": behavioral_analysis['detailed_scores']
+                    "behavioral_breakdown": behavioral_analysis['detailed_scores'],
+                    "attempts_used": session.get('captcha_attempts', 0) + 1
                 }
             })
 
-        # Wrong answer but human-like behavior - allow retry
-        elif not video_correct and human_confidence >= 60:
+        # FAILED ATTEMPT - Increment counter
+        session['captcha_attempts'] = session.get('captcha_attempts', 0) + 1
+        attempts_remaining = 3 - session['captcha_attempts']
+
+        # Check if max attempts reached
+        if session['captcha_attempts'] >= 3:
+            # Clear session data
+            print("sample print")
+            session.pop('current_challenge', None)
+            session.pop('captcha_attempts', None)
+            session.pop('escalated', None)
+            print("sample print2")
+            return jsonify({
+                "status": "blocked",
+                "message": "Maximum attempts exceeded. Access denied.",
+                "redirect": "/result-rejected",
+                "details": {
+                    "video_correct": video_correct,
+                    "human_confidence": human_confidence,
+                    "final_score": round(final_score, 1),
+                    "attempts_used": 3,
+                    "reason": "Maximum verification attempts exceeded"
+                }
+            })
+
+        # Wrong answer but human-like behavior - allow retry (if attempts remaining)
+        if not video_correct and human_confidence >= 60:
             return jsonify({
                 "status": "error",
-                "message": "Incorrect answer. Please watch carefully and try again.",
+                "message": f"Incorrect answer. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": human_confidence,
                     "final_score": round(final_score, 1),
                     "allow_retry": True,
+                    "attempts_remaining": attempts_remaining,
+                    "attempts_used": session['captcha_attempts'],
                     "hint": f"Expected answer: {correct_answer}" if current_app.debug else None
                 }
             })
@@ -212,12 +251,14 @@ def validate_captcha():
         else:
             return jsonify({
                 "status": "error",
-                "message": "Verification failed. Incorrect answer or suspicious behavior.",
+                "message": f"Verification failed. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": human_confidence,
                     "final_score": round(final_score, 1),
-                    "suspicious_reasons": behavioral_analysis['suspicious_reasons']
+                    "suspicious_reasons": behavioral_analysis['suspicious_reasons'],
+                    "attempts_remaining": attempts_remaining,
+                    "attempts_used": session['captcha_attempts']
                 }
             })
 
@@ -297,6 +338,7 @@ def validate_illusion():
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
+            session.pop('captcha_attempts', None)
 
             return jsonify({
                 "status": "success",
@@ -318,6 +360,7 @@ def validate_illusion():
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
             session.pop('first_attempt', None)
+            session.pop('captcha_attempts', None)
 
             return jsonify({
                 "status": "rejected",
@@ -350,7 +393,7 @@ def captcha_video():
     else:
         video_filename = challenge['video_filename']
 
-    video_path = os.path.join(current_app.root_path, "dataset","videos",video_filename)
+    video_path = os.path.join(current_app.root_path, "dataset", "videos", video_filename)
 
     if os.path.exists(video_path):
         return send_file(video_path, mimetype="video/mp4")
@@ -370,7 +413,7 @@ def result_rejected():
     return render_template("result.html",
                            message="Access Denied",
                            status="rejected",
-                           details="Verification failed. You have been identified as a potential bot or automated system.")
+                           details="Verification failed. You have been identified as a potential bot or automated system. Maximum attempts exceeded.")
 
 
 # Optional: Analytics endpoint
@@ -400,4 +443,9 @@ def debug_challenge():
         return "Not available in production", 403
 
     challenge = session.get('current_challenge', 'No challenge in session')
-    return jsonify(challenge)
+    attempts = session.get('captcha_attempts', 0)
+    return jsonify({
+        'challenge': challenge,
+        'attempts_used': attempts,
+        'attempts_remaining': 3 - attempts
+    })
