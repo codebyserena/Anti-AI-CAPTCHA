@@ -31,6 +31,14 @@
             line-height: 1.6;
         }
 
+        .media-loading {
+            position: relative;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            padding: 20px;
+        }
+
         @media (max-width: 1000px) {
             .login-card {
                 max-width: 90% !important;
@@ -94,39 +102,31 @@
             </div>
 
             <form class="login-form" id="illusionForm">
-                <!-- Illusion Image -->
+                <!-- Illusion Image with Token-Based Loading -->
                 <div style="display:flex; justify-content:center; margin:20px 0;">
-                    <img src="/illusion-image/{{ challenge.id }}"
+                    <div id="img-loading" class="media-loading">Loading challenge image...</div>
+                    <img id="illusion-img"
+                         src=""
                          alt="Illusion Challenge"
-                         class="illusion-image">
+                         class="illusion-image"
+                         style="display:none;">
                 </div>
 
-                <!-- Answer input -->
-<!--                <div class="smart-field" data-field="answer" style="margin-top: 30px;">-->
-<!--                    <div class="field-background"></div>-->
-<!--                    <input type="text" id="answer" name="answer" required autocomplete="off">-->
-<!--                    <label for="answer">Enter your answer</label>-->
-<!--                    <div class="ai-indicator">-->
-<!--                        <div class="ai-pulse"></div>-->
-<!--                    </div>-->
-<!--                    <div class="field-completion"></div>-->
-<!--                    <span class="error-message" id="answerError"></span>-->
-<!--                </div>-->
-
+                <!-- Answer Options -->
                 <div id="options-container" style="margin: 20px 0;">
-                        {% for option in challenge.shuffled_options %}
-                        <label style="display: block; padding: 12px; margin: 8px 0; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; transition: all 0.3s;"
-                               onmouseover="this.style.background='rgba(255,255,255,0.1)'"
-                               onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-                            <input type="radio"
-                                   name="answer"
-                                   value="{{ option }}"
-                                   required
-                                   style="margin-right: 10px;">
-                            <span style="color: #e0e0e0;">{{ option }}</span>
-                        </label>
-                        {% endfor %}
-                    </div>
+                    {% for option in challenge.shuffled_options %}
+                    <label style="display: block; padding: 12px; margin: 8px 0; background: rgba(255,255,255,0.05); border-radius: 8px; cursor: pointer; transition: all 0.3s;"
+                           onmouseover="this.style.background='rgba(255,255,255,0.1)'"
+                           onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+                        <input type="radio"
+                               name="answer"
+                               value="{{ option }}"
+                               required
+                               style="margin-right: 10px;">
+                        <span style="color: #e0e0e0;">{{ option }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
 
                 <input type="hidden" id="challenge-id" value="{{ challenge.id }}">
 
@@ -151,6 +151,31 @@
     </div>
 
     <script>
+        // Load illusion image with token
+        window.addEventListener('DOMContentLoaded', () => {
+            const illusionToken = "{{ illusion_token }}";
+            const illusionImg = document.getElementById('illusion-img');
+            const imgLoading = document.getElementById('img-loading');
+
+            if (illusionToken && illusionToken !== "") {
+                // Use the generic media endpoint with token
+                illusionImg.src = `/m/${illusionToken}`;
+
+                illusionImg.onload = () => {
+                    imgLoading.style.display = 'none';
+                    illusionImg.style.display = 'block';
+                };
+
+                illusionImg.onerror = () => {
+                    imgLoading.textContent = 'Failed to load image. Please refresh.';
+                    imgLoading.style.color = '#ef4444';
+                };
+            } else {
+                imgLoading.textContent = 'No image token available. Please refresh.';
+                imgLoading.style.color = '#ef4444';
+            }
+        });
+
         const form = document.getElementById('illusionForm');
         const submitBtn = document.getElementById('submit-btn');
         const resultDiv = document.getElementById('result-message');
@@ -245,7 +270,8 @@
 
         // Prevent accidental page navigation
         window.addEventListener('beforeunload', (e) => {
-            if (!isSubmitting && document.getElementById('answer').value.length > 0) {
+            const hasSelection = document.querySelector('input[name="answer"]:checked');
+            if (!isSubmitting && hasSelection) {
                 e.preventDefault();
                 e.returnValue = '';
             }
