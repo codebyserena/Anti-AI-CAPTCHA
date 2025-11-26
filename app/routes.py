@@ -1,6 +1,9 @@
 import os
 import json
 import random
+import secrets
+import time
+import hashlib
 from flask import Blueprint, render_template, send_file, request, redirect, url_for, flash, session, Response, jsonify, \
     current_app
 import io
@@ -13,6 +16,64 @@ main = Blueprint('main', __name__)
 # Initialize illusion generator
 illusion_captcha = IllusionCaptcha()
 
+# Token storage with resource mapping
+media_tokens = {}
+
+
+def generate_media_token(resource_type, resource_data=None):
+    """
+    Generate a secure token that encodes the resource type
+    Returns: (token, timestamp)
+    """
+    token = secrets.token_urlsafe(48)  # Long random token
+    timestamp = time.time()
+
+    # Store what this token maps to
+    media_tokens[token] = {
+        'type': resource_type,  # 'captcha_image' or 'captcha_video'
+        'data': resource_data,  # Additional data if needed
+        'timestamp': timestamp,
+        'used': False  # Track if one-time token has been used
+    }
+
+    return token, timestamp
+
+
+def validate_and_get_media(token):
+    """Validate token and return resource info"""
+    if token not in media_tokens:
+        return None, "Invalid token"
+
+    token_data = media_tokens[token]
+    current_time = time.time()
+
+    # Check expiration (60 seconds for most, 120 for video to allow replays)
+    max_age = 120 if token_data['type'] == 'captcha_video' else 60
+    if current_time - token_data['timestamp'] > max_age:
+        del media_tokens[token]
+        return None, "Token expired"
+
+    # For one-time tokens (captcha image), mark as used
+    if token_data['type'] == 'captcha_image':
+        if token_data['used']:
+            return None, "Token already used"
+        token_data['used'] = True
+
+    return token_data, None
+
+
+def cleanup_expired_tokens():
+    """Remove expired tokens"""
+    current_time = time.time()
+    expired = []
+    for token, data in media_tokens.items():
+        max_age = 120 if data['type'] == 'captcha_video' else 60
+        if current_time - data['timestamp'] > max_age:
+            expired.append(token)
+
+    for token in expired:
+        del media_tokens[token]
+
 
 # Load video dataset
 def load_video_dataset():
@@ -23,7 +84,6 @@ def load_video_dataset():
             return json.load(f)
     except FileNotFoundError:
         print(f"Warning: videoDataset.json not found at {dataset_path}")
-        # Return default dataset for cars.mp4
         return {
             "videos": [
                 {
@@ -44,11 +104,7 @@ def load_video_dataset():
 def get_random_video_challenge():
     """Get a random video and question from the dataset"""
     dataset = load_video_dataset()
-
-    # Select a random video
     video = random.choice(dataset['videos'])
-
-    # Select a random question for that video
     question_data = random.choice(video['questions'])
 
     return {
@@ -60,7 +116,6 @@ def get_random_video_challenge():
     }
 
 
-# Login page
 @main.route('/', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -95,45 +150,118 @@ def verify():
     # Get random video challenge and store in session
     challenge = get_random_video_challenge()
     session['current_challenge'] = challenge
-
-    # Initialize attempt counter
     session['captcha_attempts'] = 0
+
+    # Generate tokens for media access with resource type encoded
+    captcha_token, _ = generate_media_token('captcha_image')
+    video_token, _ = generate_media_token('captcha_video')
+
+    # Store tokens in session
+    session['captcha_token'] = captcha_token
+    session['video_token'] = video_token
+
+    # Cleanup old tokens
+    cleanup_expired_tokens()
 
     return render_template("verify.html")
 
 
-@main.route("/captcha")
-def captcha():
-    """Serve the captcha instruction image based on current challenge"""
-    # Get current challenge from session
-    challenge = session.get('current_challenge')
+@main.route("/m/<token>")
+def serve_media(token):
+    """
+    Generic media endpoint - serves any media based on token
+    Completely hides what type of resource is being served
+    """
+    # Validate token and get resource info
+    token_data, error = validate_and_get_media(token)
 
-    if not challenge:
-        # If no challenge in session, create one
-        challenge = get_random_video_challenge()
-        session['current_challenge'] = challenge
-        session['captcha_attempts'] = 0
+    if error:
+        return error, 403
 
-    question = challenge['question']
-    captcha_text, image_bytes = generate_noisy_text_captcha(text=question)
-    return Response(image_bytes, mimetype="image/png")
+    resource_type = token_data['type']
+
+    # Serve captcha image
+    if resource_type == 'captcha_image':
+        challenge = session.get('current_challenge')
+        if not challenge:
+            return "Session expired", 403
+
+        question = challenge['question']
+        captcha_text, image_bytes = generate_noisy_text_captcha(text=question)
+        return Response(image_bytes, mimetype="image/png")
+
+    # Serve captcha video
+    elif resource_type == 'captcha_video':
+        challenge = session.get('current_challenge')
+        if not challenge:
+            return "Session expired", 403
+
+        video_filename = challenge['video_filename']
+        video_path = os.path.join(current_app.root_path, "dataset", "videos", video_filename)
+
+        if not os.path.exists(video_path):
+            return "Resource not found", 404
+
+        return send_file(video_path, mimetype="video/mp4")
+
+    # Serve illusion image
+    elif resource_type == 'illusion_image':
+        illusion_id = token_data.get('data')
+        challenge = illusion_captcha.get_challenge_by_id(illusion_id)
+
+        if not challenge:
+            return "Image not found", 404
+
+        image_filename = challenge['image']
+        image_path = os.path.join(current_app.root_path, "dataset", "illusions", image_filename)
+
+        if os.path.exists(image_path):
+            return send_file(image_path, mimetype='image/png')
+        else:
+            return "Resource not found", 404
+
+    else:
+        return "Invalid resource type", 400
+
+
+@main.route("/get-media-tokens", methods=["POST"])
+def get_media_tokens():
+    """Return media tokens from session"""
+    if 'captcha_token' not in session or 'video_token' not in session:
+        return jsonify({"error": "No active session"}), 403
+
+    return jsonify({
+        "captcha_token": session.get('captcha_token'),
+        "video_token": session.get('video_token')
+    })
+
+
+@main.route("/refresh-media-token", methods=["POST"])
+def refresh_media_token():
+    """Generate new token for media refresh (replay button)"""
+    if 'current_challenge' not in session:
+        return jsonify({"error": "No active session"}), 403
+
+    # Generate new video token
+    video_token, _ = generate_media_token('captcha_video')
+    session['video_token'] = video_token
+
+    return jsonify({
+        "video_token": video_token
+    })
 
 
 @main.route("/validate-captcha", methods=["POST"])
 def validate_captcha():
     """
     Enhanced validation combining video answer correctness with behavioral analysis
-    Escalates to illusion CAPTCHA if suspicious behavior detected
-    LIMITED TO 3 ATTEMPTS - Redirects to rejection page after 3 failures
+    LIMITED TO 3 ATTEMPTS
     """
     try:
         data = request.get_json()
-
-        # Extract answer and behavioral data
         user_answer = data.get("answer", "").strip().lower()
         behavioral_data = data.get("behavioral", {})
 
-        # Get correct answer from session
         challenge = session.get('current_challenge')
         if not challenge:
             return jsonify({
@@ -141,27 +269,20 @@ def validate_captcha():
                 "message": "Session expired. Please refresh the page."
             }), 400
 
-        # Initialize attempts counter if not exists
         if 'captcha_attempts' not in session:
             session['captcha_attempts'] = 0
 
         correct_answer = challenge['answer'].lower()
-
-        # Validate video answer (case-insensitive comparison)
         video_correct = str(user_answer) == str(correct_answer)
 
-        # Analyze behavioral data
         behavioral_analysis = analyze_behavior(behavioral_data)
         human_confidence = behavioral_analysis['human_confidence']
-        is_suspicious = behavioral_analysis['is_suspicious']
 
-        # Combined scoring logic
         video_score = 100 if video_correct else 0
-        final_score = (video_score * 0.6) + (human_confidence * 0.4)  # Adjust weights as needed
+        final_score = (video_score * 0.6) + (human_confidence * 0.4)
 
-        # ESCALATION LOGIC: If video correct but behavior suspicious, escalate
-        if video_correct and human_confidence < 50:  # Threshold for escalation
-            # Store data in session for illusion challenge
+        # ESCALATION LOGIC
+        if video_correct and human_confidence < 50:
             session['escalated'] = True
             session['first_attempt'] = {
                 'human_confidence': float(human_confidence),
@@ -171,27 +292,23 @@ def validate_captcha():
                 'attempts_used': session['captcha_attempts']
             }
 
-            try:
-                response = {
-                    "status": "escalate",
-                    "message": "Unusual activity detected. Additional verification required.",
-                    "redirect": "/illusion-captcha",
-                    "details": {
-                        "video_correct": bool(video_correct),
-                        "human_confidence": float(human_confidence),
-                        "reason": "Suspicious behavioral patterns detected"
-                    }
+            return jsonify({
+                "status": "escalate",
+                "message": "Unusual activity detected. Additional verification required.",
+                "redirect": "/illusion-captcha",
+                "details": {
+                    "video_correct": bool(video_correct),
+                    "human_confidence": float(human_confidence),
+                    "reason": "Suspicious behavioral patterns detected"
                 }
-                return jsonify(response)
-            except Exception as e:
-                print("JSON ERROR:", e)
-                return jsonify({"error": str(e)}), 500
+            })
 
         # Normal pass
         if final_score >= 70 and video_correct:
-            # Clear challenge and attempts from session
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
+            session.pop('captcha_token', None)
+            session.pop('video_token', None)
 
             return jsonify({
                 "status": "success",
@@ -206,18 +323,18 @@ def validate_captcha():
                 }
             })
 
-        # FAILED ATTEMPT - Increment counter
+        # FAILED ATTEMPT
         session['captcha_attempts'] = session.get('captcha_attempts', 0) + 1
         attempts_remaining = 3 - session['captcha_attempts']
 
-        # Check if max attempts reached
+        # Max attempts reached
         if session['captcha_attempts'] >= 3:
-            # Clear session data
-            print("sample print")
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
             session.pop('escalated', None)
-            print("sample print2")
+            session.pop('captcha_token', None)
+            session.pop('video_token', None)
+
             return jsonify({
                 "status": "blocked",
                 "message": "Maximum attempts exceeded. Access denied.",
@@ -231,7 +348,7 @@ def validate_captcha():
                 }
             })
 
-        # Wrong answer but human-like behavior - allow retry (if attempts remaining)
+        # Allow retry
         if not video_correct and human_confidence >= 60:
             return jsonify({
                 "status": "error",
@@ -242,12 +359,9 @@ def validate_captcha():
                     "final_score": round(final_score, 1),
                     "allow_retry": True,
                     "attempts_remaining": attempts_remaining,
-                    "attempts_used": session['captcha_attempts'],
-                    "hint": f"Expected answer: {correct_answer}" if current_app.debug else None
+                    "attempts_used": session['captcha_attempts']
                 }
             })
-
-        # Both failed
         else:
             return jsonify({
                 "status": "error",
@@ -272,73 +386,43 @@ def validate_captcha():
 
 @main.route("/illusion-captcha", methods=["GET"])
 def illusion_captcha_page():
-    """
-    Secondary CAPTCHA challenge for suspicious users
-    Uses optical illusions that are hard for AI to solve
-    """
-    # Check if user was escalated
+    """Secondary CAPTCHA challenge for suspicious users"""
     if not session.get('escalated'):
         return redirect(url_for('main.verify'))
 
-    # Get a random illusion challenge (medium difficulty for escalated users)
     challenge = get_illusion_challenge(difficulty='medium')
-
-    # Store challenge in session for validation
     session['current_illusion_challenge'] = challenge['id']
 
-    return render_template('illusion_captcha.html', challenge=challenge)
+    # Generate token for illusion image
+    illusion_token, _ = generate_media_token('illusion_image', challenge['id'])
+    session['illusion_token'] = illusion_token
 
-
-@main.route("/illusion-image/<illusion_id>")
-def illusion_image(illusion_id):
-    """Serve illusion images from dataset"""
-    try:
-        # Get the image filename from the illusion challenge
-        challenge = illusion_captcha.get_challenge_by_id(illusion_id)
-        if not challenge:
-            return "Image not found", 404
-
-        image_filename = challenge['image']
-        image_path = os.path.join(current_app.root_path, "dataset", "illusions", image_filename)
-
-        if os.path.exists(image_path):
-            return send_file(image_path, mimetype='image/png')
-        else:
-            return f"Placeholder for {illusion_id}", 404
-
-    except Exception as e:
-        print(f"Error serving illusion image: {str(e)}")
-        return "Error loading image", 500
+    return render_template('illusion_captcha.html', challenge=challenge, illusion_token=illusion_token)
 
 
 @main.route("/validate-illusion", methods=["POST"])
 def validate_illusion():
-    """
-    Validate answer to illusion CAPTCHA
-    Failed attempts result in permanent rejection - NO RETRY
-    """
+    """Validate answer to illusion CAPTCHA"""
     try:
         data = request.get_json()
         challenge_id = data.get("challenge_id")
         user_answer = data.get("answer")
 
-        # Check if this user was actually escalated
         if not session.get('escalated'):
             return jsonify({
                 "status": "error",
                 "message": "Invalid session"
             }), 403
 
-        # Validate the illusion answer
         is_correct, correct_answer = illusion_captcha.validate_answer(challenge_id, user_answer)
 
         if is_correct:
-            # Passed illusion CAPTCHA - clear escalation flag and grant access
             first_attempt = session.get('first_attempt', {})
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
+            session.pop('illusion_token', None)
 
             return jsonify({
                 "status": "success",
@@ -352,15 +436,13 @@ def validate_illusion():
                 }
             })
         else:
-            # Failed illusion CAPTCHA - PERMANENT REJECTION, NO RETRY
             first_attempt = session.get('first_attempt', {})
-
-            # Clear all session data
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
             session.pop('first_attempt', None)
             session.pop('captcha_attempts', None)
+            session.pop('illusion_token', None)
 
             return jsonify({
                 "status": "rejected",
@@ -381,26 +463,6 @@ def validate_illusion():
         }), 500
 
 
-@main.route("/captcha-video")
-def captcha_video():
-    """Serve the video file based on current challenge"""
-    # Get current challenge from session
-    challenge = session.get('current_challenge')
-
-    if not challenge:
-        # Default to cars.mp4 if no challenge
-        video_filename = "cars.mp4"
-    else:
-        video_filename = challenge['video_filename']
-
-    video_path = os.path.join(current_app.root_path, "dataset", "videos", video_filename)
-
-    if os.path.exists(video_path):
-        return send_file(video_path, mimetype="video/mp4")
-    else:
-        return f"Video not found: {video_filename}", 404
-
-
 @main.route("/dashboard")
 def dashboard():
     """Dashboard page after successful verification"""
@@ -413,10 +475,9 @@ def result_rejected():
     return render_template("result.html",
                            message="Access Denied",
                            status="rejected",
-                           details="Verification failed. You have been identified as a potential bot or automated system. Maximum attempts exceeded.")
+                           details="Verification failed. Maximum attempts exceeded.")
 
 
-# Optional: Analytics endpoint
 @main.route("/log-behavioral", methods=["POST"])
 def log_behavioral():
     """Log behavioral data for research/tuning"""
@@ -435,7 +496,6 @@ def log_behavioral():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
-# Debug endpoint to view current challenge (remove in production)
 @main.route("/debug/current-challenge")
 def debug_challenge():
     """Debug endpoint to see current challenge"""
@@ -447,5 +507,9 @@ def debug_challenge():
     return jsonify({
         'challenge': challenge,
         'attempts_used': attempts,
-        'attempts_remaining': 3 - attempts
+        'attempts_remaining': 3 - attempts,
+        'tokens': {
+            'captcha': session.get('captcha_token', 'none'),
+            'video': session.get('video_token', 'none')
+        }
     })

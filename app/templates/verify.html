@@ -8,16 +8,16 @@
     <style>
         /* Override default card width for larger form */
         .login-card {
-            max-width: 950px !important; /* Increased from 800px */
+            max-width: 950px !important;
             width: 95% !important;
-            padding: 50px 60px !important; /* Increased padding */
+            padding: 50px 60px !important;
         }
 
         /* Make instruction image wider and bigger */
         .captcha-instruction-img {
             border-radius: 12px;
             width: 100% !important;
-            max-width: 750px !important; /* Increased from 650px */
+            max-width: 750px !important;
             height: auto;
             box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.4);
             margin: 10px 0;
@@ -26,14 +26,24 @@
         /* Make video wider and bigger */
         .captcha-video {
             width: 100% !important;
-            max-width: 600px !important; /* Increased from 500px */
+            max-width: 600px !important;
             border-radius: 12px;
             box-shadow: 0px 0px 20px rgba(0, 0, 0, 0.3);
         }
 
         /* Better spacing for larger form */
         .form-section {
-            margin: 30px 0; /* Increased from 25px */
+            margin: 30px 0;
+        }
+
+        /* Loading overlay */
+        .media-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #666;
+            font-size: 14px;
         }
 
         /* Responsive adjustments */
@@ -96,17 +106,21 @@
             </div>
 
             <form class="login-form" id="captchaForm">
-                <!-- Noisy instruction image -->
-                <div class="form-section" style="display:flex; justify-content:center;">
-                    <img src="/captcha"
+                <!-- Noisy instruction image with token -->
+                <div class="form-section" style="display:flex; justify-content:center; position:relative;">
+                    <div class="media-loading" id="img-loading">Loading challenge...</div>
+                    <img id="captcha-img"
+                         src=""
                          alt="Captcha"
-                         class="captcha-instruction-img">
+                         class="captcha-instruction-img"
+                         style="display:none;">
                 </div>
 
-                <!-- Video CAPTCHA -->
-                <div class="form-section" style="display:flex; justify-content:center;">
-                    <video id="captcha-video" class="captcha-video" controls>
-                        <source src="/captcha-video" type="video/mp4">
+                <!-- Video CAPTCHA with token -->
+                <div class="form-section" style="display:flex; justify-content:center; position:relative;">
+                    <div class="media-loading" id="video-loading">Loading video...</div>
+                    <video id="captcha-video" class="captcha-video" controls style="display:none;">
+                        <source id="video-source" src="" type="video/mp4">
                         Your browser does not support HTML5 video.
                     </video>
                 </div>
@@ -151,6 +165,67 @@
     </div>
 
     <script>
+        // ========================================
+        // LOAD MEDIA WITH TOKENS
+        // ========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            // Get tokens from backend
+            fetch('/get-media-tokens', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(res => {
+                if (!res.ok) throw new Error('Failed to get tokens');
+                return res.json();
+            })
+            .then(data => {
+                // Load captcha image with generic endpoint
+                const captchaImg = document.getElementById('captcha-img');
+                captchaImg.src = `/m/${data.captcha_token}`;
+                captchaImg.onload = () => {
+                    document.getElementById('img-loading').style.display = 'none';
+                    captchaImg.style.display = 'block';
+                };
+
+                // Load video with generic endpoint
+                const videoSource = document.getElementById('video-source');
+                const video = document.getElementById('captcha-video');
+                videoSource.src = `/m/${data.video_token}`;
+                video.load();
+                video.onloadeddata = () => {
+                    document.getElementById('video-loading').style.display = 'none';
+                    video.style.display = 'block';
+                };
+            })
+            .catch(err => {
+                console.error('Failed to load media:', err);
+                document.getElementById('img-loading').textContent = 'Failed to load. Please refresh.';
+                document.getElementById('video-loading').textContent = 'Failed to load. Please refresh.';
+            });
+        });
+
+        // Update replay button
+        document.getElementById('replay-btn').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/refresh-media-token', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const videoSource = document.getElementById('video-source');
+                    videoSource.src = `/m/${data.video_token}`;
+                    video.load();
+                    video.currentTime = 0;
+                    video.play();
+                }
+            } catch (err) {
+                console.error('Failed to refresh video:', err);
+                video.currentTime = 0;
+                video.play();
+            }
+        });
         // ========================================
         // BEHAVIORAL TRACKING (SILENT BACKGROUND)
         // ========================================
@@ -271,10 +346,29 @@
             });
         });
 
-        // Replay button tracking
-        document.getElementById('replay-btn').addEventListener('click', () => {
-            video.currentTime = 0;
-            video.play();
+        // Replay button with token refresh
+        document.getElementById('replay-btn').addEventListener('click', async () => {
+            // Get new token for replay
+            try {
+                const response = await fetch('/refresh-media-token', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const videoSource = document.getElementById('video-source');
+                    videoSource.src = `/captcha-video?token=${data.video_token}`;
+                    video.load();
+                    video.currentTime = 0;
+                    video.play();
+                }
+            } catch (err) {
+                console.error('Failed to refresh video:', err);
+                // Fallback: just replay without new token
+                video.currentTime = 0;
+                video.play();
+            }
         });
 
         // Add hover effect to replay button
@@ -347,7 +441,6 @@
                     setTimeout(() => {
                         window.location.href = data.redirect;
                     }, 2000);
-
                 } else if (data.status === 'blocked') {
                     // Handle blocked/max attempts status
                     showBlocked(data.message, data.details);
@@ -361,7 +454,7 @@
                     setTimeout(() => {
                         window.location.href = data.redirect || '/result-rejected';
                     }, 2000);
-                }  else {
+                } else {
                     showError(data.message, data.details);
                     // Reset submitting flag if there's an error
                     isSubmitting = false;
@@ -403,22 +496,6 @@
 
             resultDiv.innerHTML = `<strong>⚠ ${message}</strong>`;
         }
-        function showBlocked(message, details) {
-            resultDiv.style.display = 'block';
-            resultDiv.style.background = '#721c24'; // Dark red
-            resultDiv.style.color = '#ffffff';
-            resultDiv.style.border = '2px solid #f5c6cb';
-
-            let html = `<strong>🚫 ${message}</strong>`;
-            if (details) {
-                html += `<div style="margin-top:10px; font-size:0.9em;">
-                    <div>Attempts Used: ${details.attempts_used}/3</div>
-                    <div>Reason: ${details.reason || 'Maximum attempts exceeded'}</div>
-                </div>`;
-            }
-
-            resultDiv.innerHTML = html;
-        }
 
         function showError(message, details) {
             resultDiv.style.display = 'block';
@@ -428,9 +505,40 @@
 
             let html = `<strong>✗ ${message}</strong>`;
             if (details) {
-                html += `<div style="margin-top:10px; font-size:0.9em;">
-                    <div>Human Confidence: ${details.human_confidence}%</div>
-                    <div>Suspicious Indicators: ${details.suspicious_reasons?.join(', ') || 'None'}</div>
+                html += `<div style="margin-top:10px; font-size:0.9em;">`;
+
+                if (details.human_confidence !== undefined) {
+                    html += `<div>Human Confidence: ${details.human_confidence}%</div>`;
+                }
+
+                if (details.attempts_remaining !== undefined) {
+                    html += `<div style="font-weight:bold; color:#d32f2f; margin-top:5px;">⚠️ Attempts Remaining: ${details.attempts_remaining}/3</div>`;
+                }
+
+                if (details.suspicious_reasons && details.suspicious_reasons.length > 0) {
+                    html += `<div>Suspicious Indicators: ${details.suspicious_reasons.join(', ')}</div>`;
+                }
+
+                html += `</div>`;
+            }
+
+            resultDiv.innerHTML = html;
+        }
+
+        function showBlocked(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#721c24';
+            resultDiv.style.color = '#ffffff';
+            resultDiv.style.border = '2px solid #f5c6cb';
+            resultDiv.style.padding = '20px';
+            resultDiv.style.fontSize = '16px';
+
+            let html = `<strong style="font-size:18px;">🚫 ${message}</strong>`;
+            if (details) {
+                html += `<div style="margin-top:15px; font-size:0.95em;">
+                    <div style="margin:5px 0;">✗ Attempts Used: ${details.attempts_used}/3</div>
+                    <div style="margin:5px 0;">✗ ${details.reason || 'Maximum attempts exceeded'}</div>
+                    <div style="margin-top:10px; font-style:italic;">Redirecting to rejection page...</div>
                 </div>`;
             }
 
