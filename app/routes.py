@@ -513,3 +513,7 @@ def debug_challenge():
             'video': session.get('video_token', 'none')
         }
     })
+
+@main.route("/ping")
+def ping():
+    return {"message":"Hello"}
