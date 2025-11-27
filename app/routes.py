@@ -131,6 +131,10 @@ def login():
             return redirect(url_for('main.login'))
     return render_template('login.html')
 
+@main.route('/shop/')
+def shop():
+    
+    return render_template('shop.html')
 
 @main.route('/captcha_image/<captcha_text>')
 def captcha_image(captcha_text):

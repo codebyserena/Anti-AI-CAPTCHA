@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Events - Discover & Book</title>
+    <link rel="stylesheet" href="../static/style.css">
+    <style>
+        .shop-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            padding: 20px 0;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mini-logo {
+            width: 40px;
+            height: 40px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .cart-button {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 12px;
+            padding: 12px 24px;
+            color: #f8fafc;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .cart-button:hover {
+            background: rgba(30, 41, 59, 0.8);
+            border-color: rgba(59, 130, 246, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .cart-badge {
+            background: #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        /* Page Toggle */
+        .page-toggle {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 32px;
+            background: rgba(15, 15, 20, 0.95);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 12px;
+            padding: 6px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 12px 24px;
+            color: #64748b;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: #ffffff;
+        }
+
+        /* Events Grid */
+        .events-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 24px;
+            margin-bottom: 40px;
+        }
+
+        .event-card {
+            background: rgba(15, 15, 20, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .event-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(59, 130, 246, 0.4);
+            box-shadow: 0 8px 32px rgba(59, 130, 246, 0.2);
+        }
+
+        .event-image {
+            width: 100%;
+            height: 200px;
+            background: linear-gradient(135deg, #1e293b, #334155);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .event-image::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.2) 0%, transparent 70%);
+            animation: aiGlow 6s ease-in-out infinite;
+        }
+
+        @keyframes aiGlow {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(180deg) scale(1.1); }
+        }
+
+        .event-image svg {
+            position: relative;
+            z-index: 1;
+            color: #3b82f6;
+        }
+
+        .event-content {
+            padding: 20px;
+        }
+
+        .event-date {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.1);
+            color: #3b82f6;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .event-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 8px;
+        }
+
+        .event-venue {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .event-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 16px;
+            border-top: 1px solid rgba(59, 130, 246, 0.1);
+        }
+
+        .event-price {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #3b82f6;
+        }
+
+        .add-to-cart {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            color: #ffffff;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .add-to-cart:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 16px rgba(59, 130, 246, 0.4);
+        }
+
+        .add-to-cart:active {
+            transform: scale(0.98);
+        }
+
+        /* Cart Page */
+        .cart-page {
+            display: none;
+        }
+
+        .cart-page.active {
+            display: block;
+        }
+
+        .events-page.active {
+            display: block;
+        }
+
+        .events-page {
+            display: none;
+        }
+
+        .cart-container {
+            background: rgba(15, 15, 20, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 20px;
+            padding: 32px;
+        }
+
+        .cart-header {
+            margin-bottom: 32px;
+        }
+
+        .cart-header h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 8px;
+        }
+
+        .cart-header p {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .cart-items {
+            margin-bottom: 32px;
+        }
+
+        .cart-item {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .cart-item-image {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #1e293b, #334155);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .cart-item-image svg {
+            color: #3b82f6;
+        }
+
+        .cart-item-details {
+            flex: 1;
+        }
+
+        .cart-item-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: #f8fafc;
+            margin-bottom: 4px;
+        }
+
+        .cart-item-info {
+            color: #94a3b8;
+            font-size: 13px;
+        }
+
+        .cart-item-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .quantity-control {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(15, 15, 20, 0.8);
+            border-radius: 8px;
+            padding: 6px 12px;
+        }
+
+        .qty-btn {
+            background: transparent;
+            border: none;
+            color: #3b82f6;
+            cursor: pointer;
+            font-size: 18px;
+            padding: 4px 8px;
+            transition: all 0.2s ease;
+        }
+
+        .qty-btn:hover {
+            color: #60a5fa;
+            transform: scale(1.2);
+        }
+
+        .qty-value {
+            color: #f8fafc;
+            font-weight: 600;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        .cart-item-price {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #3b82f6;
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .remove-btn {
+            background: transparent;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: #ef4444;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .remove-btn:hover {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: #ef4444;
+        }
+
+        .cart-summary {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            color: #cbd5e1;
+            font-size: 14px;
+        }
+
+        .summary-row.total {
+            border-top: 1px solid rgba(59, 130, 246, 0.2);
+            padding-top: 16px;
+            margin-top: 8px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .summary-row.total .amount {
+            color: #3b82f6;
+        }
+
+        .checkout-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            color: #ffffff;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            margin-top: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .checkout-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);
+        }
+
+        .checkout-btn:active {
+            transform: translateY(0);
+        }
+
+        .empty-cart {
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .empty-cart svg {
+            color: #64748b;
+            margin-bottom: 20px;
+        }
+
+        .empty-cart h3 {
+            color: #f8fafc;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .empty-cart p {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        @media (max-width: 768px) {
+            .events-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .cart-item {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .cart-item-actions {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+
+            .cart-item-price {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="neural-background">
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+        <div class="neural-node"></div>
+    </div>
+
+    <div class="shop-container">
+        <div class="header">
+            <div class="logo-section">
+                <!-- <div class="mini-logo">
+                    <svg class="logo-core" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                        <path d="M2 17l10 5 10-5"/>
+                        <path d="M2 12l10 5 10-5"/>
+                    </svg>
+                </div> -->
+                <div class="ai-logo">
+                    <div class="logo-core">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/>
+                            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" stroke="currentColor" stroke-width="1.5"/>
+                        </svg>
+                    </div>
+                    <div class="logo-rings">
+                        <div class="ring ring-1"></div>
+                        <div class="ring ring-2"></div>
+                        <div class="ring ring-3"></div>
+                    </div>
+                </div>
+                <div class="logo-text">Ticket Booth</div>
+            </div>
+            <button class="cart-button" onclick="showCart()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="21" r="1"/>
+                    <circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>
+                </svg>
+                Cart
+                <span class="cart-badge" id="cartCount">0</span>
+            </button>
+        </div>
+
+        <div class="page-toggle">
+            <button class="toggle-btn active" id="eventsTab" onclick="showEvents()">Browse Events</button>
+            <button class="toggle-btn" id="cartTab" onclick="showCart()">Shopping Cart</button>
+        </div>
+
+        <!-- Events Page -->
+        <div class="events-page active" id="eventsPage">
+            <div class="events-grid" id="eventsGrid"></div>
+        </div>
+
+        <!-- Cart Page -->
+        <div class="cart-page" id="cartPage">
+            <div class="cart-container">
+                <div class="cart-header">
+                    <h2>Your Cart</h2>
+                    <p>Review your tickets before checkout</p>
+                </div>
+                <div id="cartContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const events = [
+            {
+                id: 1,
+                title: "GAA All-Ireland Football Final",
+                venue: "Croke Park, Dublin",
+                date: "Jul 27, 2026",
+                price: 95.00,
+                image: "gaa"
+            },
+            {
+                id: 2,
+                title: "GAA All-Ireland Hurling Final",
+                venue: "Croke Park, Dublin",
+                date: "Jul 20, 2026",
+                price: 95.00,
+                image: "gaa"
+            },
+            {
+                id: 3,
+                title: "Electric Picnic 2026",
+                venue: "Stradbally, Co. Laois",
+                date: "Aug 28-30, 2026",
+                price: 289.50,
+                image: "festival"
+            },
+            {
+                id: 4,
+                title: "TradFest Dublin",
+                venue: "Multiple Venues, Dublin",
+                date: "Jan 23-26, 2026",
+                price: 45.00,
+                image: "traditional"
+            },
+            {
+                id: 5,
+                title: "St. Patrick's Day Festival",
+                venue: "Dublin City Centre",
+                date: "Mar 17, 2026",
+                price: 25.00,
+                image: "cultural"
+            },
+            {
+                id: 6,
+                title: "St. Patrick's Day Parade",
+                venue: "O'Connell Street, Dublin",
+                date: "Mar 17, 2026",
+                price: 15.00,
+                image: "parade"
+            }
+        ];
+
+        let cart = [];
+
+        function renderEvents() {
+            const grid = document.getElementById('eventsGrid');
+            grid.innerHTML = events.map(event => `
+                <div class="event-card">
+                    <div class="event-image">
+                        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 11l3 3L22 4"/>
+                            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                        </svg>
+                    </div>
+                    <div class="event-content">
+                        <div class="event-date">${event.date}</div>
+                        <h3 class="event-title">${event.title}</h3>
+                        <div class="event-venue">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+                                <circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            ${event.venue}
+                        </div>
+                        <div class="event-footer">
+                            <div class="event-price">$${event.price.toFixed(2)}</div>
+                            <button class="add-to-cart" onclick="addToCart(${event.id})">Add to Cart</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(eventId) {
+            const event = events.find(e => e.id === eventId);
+            const existingItem = cart.find(item => item.id === eventId);
+            
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                cart.push({ ...event, quantity: 1 });
+            }
+            
+            updateCartCount();
+            renderCart();
+        }
+
+        function removeFromCart(eventId) {
+            cart = cart.filter(item => item.id !== eventId);
+            updateCartCount();
+            renderCart();
+        }
+
+        function updateQuantity(eventId, delta) {
+            const item = cart.find(item => item.id === eventId);
+            if (item) {
+                item.quantity += delta;
+                if (item.quantity <= 0) {
+                    removeFromCart(eventId);
+                } else {
+                    renderCart();
+                }
+            }
+            updateCartCount();
+        }
+
+        function updateCartCount() {
+            const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cartCount').textContent = count;
+        }
+
+        function renderCart() {
+            const cartContent = document.getElementById('cartContent');
+            
+            if (cart.length === 0) {
+                cartContent.innerHTML = `
+                    <div class="empty-cart">
+                        <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="9" cy="21" r="1"/>
+                            <circle cx="20" cy="21" r="1"/>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/>
+                        </svg>
+                        <h3>Your cart is empty</h3>
+                        <p>Add some events to get started</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const fees = subtotal * 0.1;
+            const total = subtotal + fees;
+
+            cartContent.innerHTML = `
+                <div class="cart-items">
+                    ${cart.map(item => `
+                        <div class="cart-item">
+                            <div class="cart-item-image">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M9 11l3 3L22 4"/>
+                                    <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                                </svg>
+                            </div>
+                            <div class="cart-item-details">
+                                <div class="cart-item-title">${item.title}</div>
+                                <div class="cart-item-info">${item.date} • ${item.venue}</div>
+                            </div>
+                            <div class="cart-item-actions">
+                                <div class="quantity-control">
+                                    <button class="qty-btn" onclick="updateQuantity(${item.id}, -1)">−</button>
+                                    <span class="qty-value">${item.quantity}</span>
+                                    <button class="qty-btn" onclick="updateQuantity(${item.id}, 1)">+</button>
+                                </div>
+                                <div class="cart-item-price">$${(item.price * item.quantity).toFixed(2)}</div>
+                                <button class="remove-btn" onclick="removeFromCart(${item.id})">Remove</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="cart-summary">
+                    <div class="summary-row">
+                        <span>Subtotal</span>
+                        <span class="amount">$${subtotal.toFixed(2)}</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Service Fees</span>
+                        <span class="amount">$${fees.toFixed(2)}</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>Total</span>
+                        <span class="amount">$${total.toFixed(2)}</span>
+                    </div>
+                    <button class="checkout-btn" onclick="checkout()">Proceed to Checkout</button>
+                </div>
+            `;
+        }
+
+        function showEvents() {
+            document.getElementById('eventsPage').classList.add('active');
+            document.getElementById('cartPage').classList.remove('active');
+            document.getElementById('eventsTab').classList.add('active');
+            document.getElementById('cartTab').classList.remove('active');
+        }
+
+        function showCart() {
+            document.getElementById('eventsPage').classList.remove('active');
+            document.getElementById('cartPage').classList.add('active');
+            document.getElementById('eventsTab').classList.remove('active');
+            document.getElementById('cartTab').classList.add('active');
+            renderCart();
+        }
+
+        function checkout() {
+            alert('Proceeding to secure checkout...\nTotal items: ' + cart.reduce((sum, item) => sum + item.quantity, 0));
+        }
+
+        renderEvents();
+        renderCart();
+    </script>
+</body>
+</html>
