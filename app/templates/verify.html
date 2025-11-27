@@ -171,6 +171,7 @@
         // ========================================
 
         function generateUltraEnhancedBotFingerprint() {
+            console.log("Debug message");
             const fingerprint = {
                 webdriver: navigator.webdriver || false,
 
@@ -765,7 +766,7 @@
 
             // HIGH CONFIDENCE INDICATORS (20-25 points each)
             if (fp.selenium.webdriverOverridden) {
-                score += 25; // INCREASED from 20
+                score += 40; // INCREASED from 20
                 detectionReasons.push('WebDriver property override attempt detected');
             }
             if (fp.selenium.hasSelenium) {
@@ -791,7 +792,7 @@
 
             // MEDIUM CONFIDENCE INDICATORS (15 points each)
             if (fp.browser.chromeMissingApp && fp.browser.chromeObject) {
-                score += 15;
+                score += 20;
                 detectionReasons.push('chrome.app missing (automation indicator)');
             }
             if (fp.browser.chromeRuntimeConnect) {
@@ -832,7 +833,7 @@
             const isMobile = navigator.userAgent.includes('Mobile') || navigator.userAgent.includes('Android');
 
             if (fp.redFlags.missingPlugins && !isMobile) {
-                score += 15; // INCREASED from 10 to 15
+                score += 20; // INCREASED from 10 to 15
                 detectionReasons.push('No browser plugins (desktop)');
             }
             if (fp.redFlags.suspiciousUserAgent) {
@@ -840,7 +841,7 @@
                 detectionReasons.push('Suspicious user agent detected');
             }
             if (fp.browser.notificationPermission === 'default' && fp.plugins.count === 0 && !isMobile) {
-                score += 15; // INCREASED from 10 to 15
+                score += 18; // INCREASED from 10 to 15
                 detectionReasons.push('Default notification permission + no plugins');
             }
             if (fp.plugins.pluginArray === 'empty' || fp.plugins.pluginArray === 'fake_proto') {
@@ -854,7 +855,7 @@
                 score += 20;
                 detectionReasons.push(`Very slow execution: ${timing.toFixed(2)}ms (>15ms threshold)`);
             } else if (timing > 10) {
-                score += 15;
+                score += 18;
                 detectionReasons.push(`Slow execution: ${timing.toFixed(2)}ms (>10ms threshold)`);
             } else if (timing > 5) {
                 score += 10;
@@ -898,7 +899,7 @@
 
             // Override detection bonus
             if (fp.selenium.webdriverOverridden && !fp.selenium.hasWebdriver) {
-                score += 25;
+                score += 40;
                 detectionReasons.push('Attempted to hide webdriver (override detected)');
             }
 
@@ -1014,20 +1015,20 @@
         let firstInteraction = true;
         let videoStartTime = null;
 
-        window.addEventListener('load', () => {
-            setTimeout(() => {
-                behavioralData.botFingerprint = generateUltraEnhancedBotFingerprint();
-                console.log('🛡️ Bot Detection Score:', behavioralData.botFingerprint.botScore);
-                console.log('🤖 Is Likely Bot:', behavioralData.botFingerprint.isLikelyBot);
-                if (behavioralData.botFingerprint.isLikelyBot) {
-                    console.warn('⚠️ BOT INDICATORS DETECTED:', {
-                        score: behavioralData.botFingerprint.botScore,
-                        selenium: behavioralData.botFingerprint.selenium,
-                        redFlags: behavioralData.botFingerprint.redFlags
-                    });
-                }
-            }, 100);
-        });
+<!--        window.addEventListener('load', () => {-->
+<!--            setTimeout(() => {-->
+<!--                behavioralData.botFingerprint = generateUltraEnhancedBotFingerprint();-->
+<!--                console.log('🛡️ Bot Detection Score:', behavioralData.botFingerprint.botScore);-->
+<!--                console.log('🤖 Is Likely Bot:', behavioralData.botFingerprint.isLikelyBot);-->
+<!--                if (behavioralData.botFingerprint.isLikelyBot) {-->
+<!--                    console.warn('⚠️ BOT INDICATORS DETECTED:', {-->
+<!--                        score: behavioralData.botFingerprint.botScore,-->
+<!--                        selenium: behavioralData.botFingerprint.selenium,-->
+<!--                        redFlags: behavioralData.botFingerprint.redFlags-->
+<!--                    });-->
+<!--                }-->
+<!--            }, 100);-->
+<!--        });-->
 
         // Generate unique session ID
         function generateSessionId() {
@@ -1187,9 +1188,11 @@
             // Calculate total time
             behavioralData.timings.totalTime = Date.now() - behavioralData.timings.pageLoadTime;
 
-            if (!behavioralData.botFingerprint) {
-                behavioralData.botFingerprint = generateEnhancedBotFingerprint();
-            }
+            behavioralData.botFingerprint = generateUltraEnhancedBotFingerprint();
+
+            console.log('=== ABOUT TO SUBMIT ===');
+            console.log('Client Bot Score:', behavioralData.botFingerprint.botScore);
+            console.log('Fingerprint:', behavioralData.botFingerprint);
 
             // Set loading state
             submitBtn.classList.add('loading');
@@ -1266,7 +1269,6 @@
                 html += `<div style="margin-top:10px; font-size:0.9em;">
                     <div>Human Confidence: ${details.human_confidence}%</div>
                     <div>Video Answer: ${details.video_correct ? '✓ Correct' : '✗ Incorrect'}</div>
-                    <div>Bot Score: ${details.bot_score || 'N/A'}</div>
                     <div>Final Score: ${details.final_score}%</div>
                 </div>`;
             }
@@ -1281,21 +1283,6 @@
             resultDiv.style.border = '1px solid #ffeeba';
 
             resultDiv.innerHTML = `<strong>⚠ ${message}</strong>`;
-        }
-
-        function showBlocked(message, details) {
-            resultDiv.style.display = 'block';
-            resultDiv.style.background = '#721c24';
-            resultDiv.style.color = '#ffffff';
-            resultDiv.style.border = '2px solid #f5c6cb';
-            let html = `<strong>🚫 ${message}</strong>`;
-            if (details) {
-                html += `<div style="margin-top:10px; font-size:0.9em;">
-                    <div>Attempts Used: ${details.attempts_used}/3</div>
-                    <div>Reason: ${details.reason || 'Maximum attempts exceeded'}</div>
-                </div>`;
-            }
-            resultDiv.innerHTML = html;
         }
 
         function showError(message, details) {

@@ -257,8 +257,19 @@ def validate_captcha():
     """
     Enhanced validation combining video answer correctness with behavioral analysis
     LIMITED TO 3 ATTEMPTS
+
+    Logic:
+    1. Answer RIGHT + Scores BAD (bot>=70 OR human<40) -> Reject as bot
+    2. Answer RIGHT + Scores SUSPICIOUS (bot>=40 OR human<60) -> Escalate to illusion
+    3. Answer RIGHT + Scores GOOD (bot<40 AND human>=60) -> Grant access
+    4. Answer WRONG + Scores BAD (bot>=70) -> Reject as bot
+    5. Answer WRONG + Scores GOOD (bot<40 AND human>=60) -> Allow retry
+    6. Answer WRONG + Scores SUSPICIOUS -> Allow retry
     """
     try:
+        # FIX: Initialize attempts counter if not exists
+        if 'captcha_attempts' not in session:
+            session['captcha_attempts'] = 0
         data = request.get_json()
         user_answer = data.get("answer", "").strip().lower()
         behavioral_data = data.get("behavioral", {})
@@ -303,35 +314,52 @@ def validate_captcha():
         print(f"Combined Human Confidence: {final_human_confidence}%")
         print(f"Bot Analysis: {bot_analysis['confidence_level']}")
         print(f"Recommendation: {combined_analysis['recommendation']}")
-        if bot_analysis['critical_flags']:
+        if bot_analysis.get('critical_flags'):
             print(f"Critical Bot Flags: {', '.join(bot_analysis['critical_flags'])}")
         print(f"{'=' * 60}\n")
 
-        # ===== IMMEDIATE BOT REJECTION =====
-        # If very high confidence bot detection (>=70), reject immediately
-        if bot_confidence >= 70:
+        # Define thresholds
+        BOT_SCORE_HIGH_THRESHOLD = 70  # Bot score >= 70: Definite bot
+        BOT_SCORE_SUSPICIOUS_THRESHOLD = 40  # Bot score >= 40: Suspicious
+        HUMAN_SCORE_GOOD_THRESHOLD = 60  # Human score >= 60: Good
+        HUMAN_SCORE_SUSPICIOUS_THRESHOLD = 40  # Human score >= 40: Suspicious
+
+        # Increment attempts counter
+        session['captcha_attempts'] = session.get('captcha_attempts', 0) + 1
+        attempts_remaining = 3 - session.get('captcha_attempts',0)
+
+        # ===== CASE 1: ANSWER RIGHT + SCORES BAD =====
+        # If answer is correct BUT bot score is very high OR human score is very low -> Reject as bot
+        if video_correct and (
+                bot_confidence >= BOT_SCORE_HIGH_THRESHOLD or final_human_confidence < HUMAN_SCORE_SUSPICIOUS_THRESHOLD):
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
+            session.pop('escalated', None)
+            session.pop('captcha_token', None)
+            session.pop('video_token', None)
 
             return jsonify({
                 "status": "blocked",
-                "message": "Automated access detected. Access denied.",
+                "message": "Failed. Detected as bot.",
                 "redirect": "/result-rejected",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
-                    "final_score": 0,
-                    "attempts_used": session.get('captcha_attempts', 0) + 1,
-                    "reason": "Definitive automation/bot indicators detected",
-                    "bot_indicators": bot_analysis['critical_flags']
+                    "final_score": round(final_human_confidence, 1),
+                    "attempts_used": session.get('captcha_attempts',0),
+                    "reason": "Automated behavior detected despite correct answer",
+                    "bot_indicators": bot_analysis.get('critical_flags', [])
                 }
             })
 
-        # ===== ESCALATION LOGIC =====
-        # If video correct BUT suspicious bot/behavioral patterns, escalate to illusion CAPTCHA
-        if video_correct and (bot_confidence >= 40 or final_human_confidence < 50):
-            # Store data in session for illusion challenge
+        # ===== CASE 2: ANSWER RIGHT + SCORES SUSPICIOUS =====
+        # If answer is correct BUT scores are in suspicious range -> Escalate to illusion CAPTCHA
+        if video_correct and (
+                (bot_confidence >= BOT_SCORE_SUSPICIOUS_THRESHOLD and bot_confidence < BOT_SCORE_HIGH_THRESHOLD) or
+                (
+                        final_human_confidence >= HUMAN_SCORE_SUSPICIOUS_THRESHOLD and final_human_confidence < HUMAN_SCORE_GOOD_THRESHOLD)
+        ):
             session['escalated'] = True
             session['first_attempt'] = {
                 'human_confidence': float(human_confidence),
@@ -339,8 +367,8 @@ def validate_captcha():
                 'video_correct': bool(video_correct),
                 'final_score': float(final_human_confidence),
                 'challenge_id': challenge['question_id'],
-                'attempts_used': session['captcha_attempts'],
-                'bot_issues': bot_analysis['issues']
+                'attempts_used': session.get('captcha_attempts',0),
+                'bot_issues': bot_analysis.get('issues', [])
             }
 
             return jsonify({
@@ -355,17 +383,14 @@ def validate_captcha():
                 }
             })
 
-        # ===== NORMAL PASS =====
-        # Combined scoring logic (video + behavioral + bot detection)
-        video_score = 100 if video_correct else 0
-
-        # Weight: 40% video answer, 60% combined human confidence (behavioral + bot)
-        final_score = (video_score * 0.4) + (final_human_confidence * 0.6)
-
-        if final_score >= 70 and video_correct:
-            # Clear challenge and attempts from session
+        # ===== CASE 3: ANSWER RIGHT + SCORES GOOD =====
+        # If answer is correct AND scores are good -> Grant access
+        if video_correct and bot_confidence < BOT_SCORE_SUSPICIOUS_THRESHOLD and final_human_confidence >= HUMAN_SCORE_GOOD_THRESHOLD:
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
+            session.pop('escalated', None)
+            session.pop('captcha_token', None)
+            session.pop('video_token', None)
 
             return jsonify({
                 "status": "success",
@@ -375,23 +400,20 @@ def validate_captcha():
                     "video_correct": video_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
-                    "final_score": round(final_score, 1),
+                    "final_score": round(final_human_confidence, 1),
                     "behavioral_breakdown": behavioral_analysis['detailed_scores'],
                     "bot_analysis": {
                         'confidence_level': bot_analysis['confidence_level'],
                         'is_bot': is_likely_bot,
                         'recommendation': bot_analysis['recommendation']
                     },
-                    "attempts_used": session.get('captcha_attempts', 0) + 1
+                    "attempts_used": session.get('captcha_attempts',0)
                 }
             })
 
-        # FAILED ATTEMPT
-        session['captcha_attempts'] = session.get('captcha_attempts', 0) + 1
-        attempts_remaining = 3 - session['captcha_attempts']
-
-        # Max attempts reached
-        if session['captcha_attempts'] >= 3:
+        # ===== CASE 4: ANSWER WRONG + SCORES BAD =====
+        # If answer is wrong AND bot score is high -> Reject as bot
+        if not video_correct and bot_confidence >= BOT_SCORE_HIGH_THRESHOLD:
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
             session.pop('escalated', None)
@@ -400,20 +422,44 @@ def validate_captcha():
 
             return jsonify({
                 "status": "blocked",
-                "message": "Maximum attempts exceeded. Access denied.",
+                "message": "Failed. Detected as bot.",
                 "redirect": "/result-rejected",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
-                    "final_score": round(final_score, 1),
-                    "attempts_used": 3,
-                    "reason": "Maximum verification attempts exceeded"
+                    "final_score": 0,
+                    "attempts_used": session.get('captcha_attempts',0),
+                    "reason": "Automated behavior detected with incorrect answer",
+                    "bot_indicators": bot_analysis.get('critical_flags', [])
                 }
             })
 
-        # Wrong answer but appears human - allow retry (if attempts remaining)
-        if not video_correct and final_human_confidence >= 60:
+        # ===== CASE 5: ANSWER WRONG + SCORES GOOD =====
+        # If answer is wrong BUT scores are good -> Allow retry (if attempts remaining)
+        if not video_correct and bot_confidence < BOT_SCORE_SUSPICIOUS_THRESHOLD and final_human_confidence >= HUMAN_SCORE_GOOD_THRESHOLD:
+            # Check if max attempts reached
+            if session['captcha_attempts'] >= 3:
+                session.pop('current_challenge', None)
+                session.pop('captcha_attempts', None)
+                session.pop('escalated', None)
+                session.pop('captcha_token', None)
+                session.pop('video_token', None)
+
+                return jsonify({
+                    "status": "blocked",
+                    "message": "Maximum attempts exceeded. Access denied.",
+                    "redirect": "/result-rejected",
+                    "details": {
+                        "video_correct": video_correct,
+                        "human_confidence": float(human_confidence),
+                        "bot_score": float(bot_confidence),
+                        "final_score": round(final_human_confidence, 1),
+                        "attempts_used": 3,
+                        "reason": "Maximum verification attempts exceeded"
+                    }
+                })
+
             return jsonify({
                 "status": "error",
                 "message": f"Incorrect answer. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
@@ -421,7 +467,7 @@ def validate_captcha():
                     "video_correct": video_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
-                    "final_score": round(final_score, 1),
+                    "final_score": round(final_human_confidence, 1),
                     "allow_retry": True,
                     "attempts_remaining": attempts_remaining,
                     "attempts_used": session['captcha_attempts'],
@@ -429,20 +475,44 @@ def validate_captcha():
                 }
             })
 
-        # Both failed (wrong answer + suspicious behavior)
-        else:
+        # ===== CASE 6: ANSWER WRONG + SCORES SUSPICIOUS =====
+        # If answer is wrong AND scores are in suspicious range -> Allow retry (if attempts remaining)
+        if not video_correct:
+            # Check if max attempts reached
+            if session['captcha_attempts'] >= 3:
+                session.pop('current_challenge', None)
+                session.pop('captcha_attempts', None)
+                session.pop('escalated', None)
+                session.pop('captcha_token', None)
+                session.pop('video_token', None)
+
+                return jsonify({
+                    "status": "blocked",
+                    "message": "Maximum attempts exceeded. Access denied.",
+                    "redirect": "/result-rejected",
+                    "details": {
+                        "video_correct": video_correct,
+                        "human_confidence": float(human_confidence),
+                        "bot_score": float(bot_confidence),
+                        "final_score": round(final_human_confidence, 1),
+                        "attempts_used": 3,
+                        "reason": "Maximum verification attempts exceeded"
+                    }
+                })
+
             all_issues = behavioral_analysis.get('suspicious_reasons', []) + \
                          bot_analysis.get('warning_flags', [])
 
             return jsonify({
                 "status": "error",
-                "message": f"Verification failed. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
+                "message": f"Incorrect answer. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
                 "details": {
                     "video_correct": video_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
-                    "final_score": round(final_score, 1),
-                    "suspicious_reasons": all_issues[:5],  # Limit to 5 most important
+                    "final_score": round(final_human_confidence, 1),
+                    "suspicious_reasons": all_issues[:5],
+                    "allow_retry": True,
                     "attempts_remaining": attempts_remaining,
                     "attempts_used": session['captcha_attempts']
                 }
