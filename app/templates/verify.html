@@ -166,6 +166,771 @@
 
     <script>
         // ========================================
+        // ENHANCED BOT DETECTION - ANTI-STEALTH
+        // Catches Selenium even with anti-detection
+        // ========================================
+
+        function generateUltraEnhancedBotFingerprint() {
+            const fingerprint = {
+                webdriver: navigator.webdriver || false,
+
+                selenium: {
+                    hasWebdriver: !!window.navigator.webdriver,
+                    hasSelenium: typeof window._Selenium_IDE_Recorder !== 'undefined',
+                    hasCallSelenium: typeof window.callSelenium !== 'undefined',
+                    hasSeleniumEval: typeof window._selenium !== 'undefined',
+                    domAutomation: typeof window.domAutomation !== 'undefined',
+                    domAutomationController: typeof window.domAutomationController !== 'undefined',
+
+                    // ENHANCED: Check for Chrome Driver variables (multiple methods)
+                    documentHasChromeDriver: (() => {
+                        try {
+                            // Method 1: Check enumerable properties
+                            for (let prop in document) {
+                                if (prop.match(/\$[cw]dc_/)) return true;
+                            }
+                            for (let prop in window) {
+                                if (prop.match(/\$[cw]dc_/)) return true;
+                            }
+
+                            // Method 2: Check non-enumerable properties
+                            const documentKeys = Object.getOwnPropertyNames(document);
+                            for (let prop of documentKeys) {
+                                if (prop.match(/\$[cw]dc_/)) return true;
+                            }
+
+                            const windowKeys = Object.getOwnPropertyNames(window);
+                            for (let prop of windowKeys) {
+                                if (prop.match(/\$[cw]dc_/)) return true;
+                            }
+
+                            // Method 3: Check Symbol properties
+                            const documentSymbols = Object.getOwnPropertySymbols(document);
+                            if (documentSymbols.length > 0) {
+                                for (let sym of documentSymbols) {
+                                    const desc = sym.toString();
+                                    if (desc.includes('cdc') || desc.includes('wdc')) return true;
+                                }
+                            }
+
+                            return false;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    // NEW: Check for Selenium-specific document properties
+                    seleniumDocumentProperties: (() => {
+                        try {
+                            // Check for $chrome_asyncScriptInfo (Selenium)
+                            if (document.$chrome_asyncScriptInfo) return true;
+                            if (document.__webdriver_script_fn) return true;
+                            if (document.__driver_evaluate) return true;
+                            if (document.__webdriver_evaluate) return true;
+                            if (document.__selenium_evaluate) return true;
+                            if (document.__fxdriver_evaluate) return true;
+                            if (document.__driver_unwrapped) return true;
+                            if (document.__webdriver_unwrapped) return true;
+                            if (document.__selenium_unwrapped) return true;
+                            if (document.__fxdriver_unwrapped) return true;
+                            return false;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    // ENHANCED: Detect webdriver override attempt
+                    webdriverOverridden: (() => {
+                        try {
+                            const descriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver');
+                            if (!descriptor) return true; // Missing descriptor = overridden
+
+                            const getterString = descriptor.get ? descriptor.get.toString() : '';
+                            // Native getters are very short
+                            if (getterString.length > 50 || getterString.includes('return')) {
+                                return true;
+                            }
+
+                            // Check if webdriver was defined on the instance instead of prototype
+                            if (navigator.hasOwnProperty('webdriver')) {
+                                return true; // Defined on instance = override attempt
+                            }
+
+                            return false;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    hasChromeDriver: typeof window.$chrome !== 'undefined' ||
+                                    typeof window.chrome?.csi !== 'undefined',
+
+                    hasChromeRuntime: typeof window.chrome?.runtime !== 'undefined' &&
+                                     window.chrome.runtime.id === undefined
+                },
+
+                automation: {
+                    hasPuppeteer: (() => {
+                        try {
+                            return navigator.webdriver ||
+                                   window.navigator.hasOwnProperty('webdriver') ||
+                                   window.callPhantom !== undefined ||
+                                   window._phantom !== undefined ||
+                                   window.Buffer !== undefined ||
+                                   window.emit !== undefined ||
+                                   window.spawn !== undefined;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    permissions: (() => {
+                        try {
+                            if (navigator.permissions && navigator.permissions.query) {
+                                const queryString = navigator.permissions.query.toString();
+                                return queryString.includes('native code') || queryString.length < 100;
+                            }
+                            return true;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    plugins: navigator.plugins.length === 0,
+                    languages: navigator.languages.length === 0 || navigator.languages[0] === '',
+
+                    automationProperties: (() => {
+                        const suspiciousProps = [
+                            'webdriver', '_Selenium_IDE_Recorder', 'callSelenium', '_selenium',
+                            'callPhantom', '_phantom', '__webdriver_script_fn', '__driver_evaluate',
+                            '__webdriver_evaluate', '__selenium_evaluate', '__fxdriver_evaluate',
+                            '__driver_unwrapped', '__webdriver_unwrapped', '__selenium_unwrapped',
+                            '__fxdriver_unwrapped', '__webdriver_script_func',
+                            'domAutomation', 'domAutomationController', '$chrome_asyncScriptInfo',
+                            '__webdriver_script_func', '__webdriverFunc'
+                        ];
+
+                        let foundCount = 0;
+                        for (let prop of suspiciousProps) {
+                            if (window.hasOwnProperty(prop) || document.hasOwnProperty(prop)) {
+                                foundCount++;
+                            }
+                        }
+                        return foundCount;
+                    })()
+                },
+
+                browser: {
+                    userAgent: navigator.userAgent,
+                    platform: navigator.platform,
+                    vendor: navigator.vendor,
+                    language: navigator.language,
+                    languages: Array.from(navigator.languages || []),
+                    hardwareConcurrency: navigator.hardwareConcurrency,
+                    deviceMemory: navigator.deviceMemory,
+                    maxTouchPoints: navigator.maxTouchPoints,
+
+                    // NEW: Check vendor specifics
+                    vendorSub: navigator.vendorSub,
+                    productSub: navigator.productSub,
+                    oscpu: navigator.oscpu,
+
+                    screen: {
+                        width: screen.width,
+                        height: screen.height,
+                        availWidth: screen.availWidth,
+                        availHeight: screen.availHeight,
+                        colorDepth: screen.colorDepth,
+                        pixelDepth: screen.pixelDepth,
+                        orientation: screen.orientation ? screen.orientation.type : null
+                    },
+
+                    window: {
+                        innerWidth: window.innerWidth,
+                        innerHeight: window.innerHeight,
+                        outerWidth: window.outerWidth,
+                        outerHeight: window.outerHeight,
+                        screenX: window.screenX,
+                        screenY: window.screenY,
+                        pageXOffset: window.pageXOffset,
+                        pageYOffset: window.pageYOffset
+                    },
+
+                    isHeadless: (() => {
+                        if (/HeadlessChrome/.test(window.navigator.userAgent)) return true;
+                        if (window.callPhantom || window._phantom) return true;
+                        if (window.outerWidth === 0 || window.outerHeight === 0) return true;
+                        if (window.outerWidth === window.innerWidth &&
+                            window.outerHeight === window.innerHeight) return true;
+                        return false;
+                    })(),
+
+                    chromeObject: typeof window.chrome === 'object' && window.chrome !== null,
+
+                    chromeRuntime: (() => {
+                        try {
+                            return window.chrome && window.chrome.runtime &&
+                                   typeof window.chrome.runtime.id === 'undefined';
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    // NEW: More comprehensive chrome.app check
+                    chromeMissingApp: (() => {
+                        if (!window.chrome) return false;
+                        // Real Chrome has chrome.app (even if deprecated)
+                        // Real Chrome also has chrome.loadTimes
+                        const missingApp = window.chrome && typeof window.chrome.app === 'undefined';
+                        const missingLoadTimes = window.chrome && typeof window.chrome.loadTimes === 'undefined';
+                        return missingApp || missingLoadTimes;
+                    })(),
+
+                    // NEW: Check for chrome.runtime.connect (Selenium doesn't have this)
+                    chromeRuntimeConnect: (() => {
+                        try {
+                            if (!window.chrome || !window.chrome.runtime) return false;
+                            return typeof window.chrome.runtime.connect === 'undefined';
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    notificationPermission: (() => {
+                        try {
+                            return Notification.permission;
+                        } catch (e) {
+                            return 'error';
+                        }
+                    })()
+                },
+
+                plugins: {
+                    count: navigator.plugins.length,
+                    list: Array.from(navigator.plugins).map(p => ({
+                        name: p.name,
+                        description: p.description,
+                        filename: p.filename
+                    })),
+                    mimeTypesCount: navigator.mimeTypes.length,
+
+                    // NEW: Check plugin details
+                    pluginArray: (() => {
+                        try {
+                            // Real browsers: PluginArray is a real object
+                            // Selenium: PluginArray might be faked
+                            const plugins = navigator.plugins;
+                            if (plugins.length === 0) return 'empty';
+
+                            // Check if it's a real PluginArray
+                            const proto = Object.getPrototypeOf(plugins);
+                            if (!proto) return 'no_proto';
+
+                            const protoName = proto.constructor.name;
+                            if (protoName !== 'PluginArray') return 'fake_proto';
+
+                            return 'real';
+                        } catch (e) {
+                            return 'error';
+                        }
+                    })()
+                },
+
+                timing: {
+                    performance: (() => {
+                        if (window.performance && window.performance.timing) {
+                            const timing = window.performance.timing;
+                            return {
+                                navigationStart: timing.navigationStart,
+                                loadEventEnd: timing.loadEventEnd,
+                                domContentLoadedEventEnd: timing.domContentLoadedEventEnd,
+                                pageLoadTime: timing.loadEventEnd - timing.navigationStart,
+                                connectTime: timing.connectEnd - timing.connectStart,
+                                domainLookupTime: timing.domainLookupEnd - timing.domainLookupStart,
+                                responseTime: timing.responseEnd - timing.responseStart
+                            };
+                        }
+                        return null;
+                    })(),
+
+                    // ENHANCED: Multiple timing tests
+                    nativeFunctionTiming: (() => {
+                        try {
+                            const start = performance.now();
+                            for (let i = 0; i < 1000; i++) {
+                                document.createElement('div');
+                            }
+                            const end = performance.now();
+                            return end - start;
+                        } catch (e) {
+                            return -1;
+                        }
+                    })(),
+
+                    // NEW: Test Date.now() precision
+                    dateNowPrecision: (() => {
+                        try {
+                            const samples = [];
+                            for (let i = 0; i < 10; i++) {
+                                const t1 = Date.now();
+                                const t2 = Date.now();
+                                samples.push(t2 - t1);
+                            }
+                            // Real browsers: mostly 0s with occasional 1s
+                            // Bots: might show patterns or always 0
+                            return samples;
+                        } catch (e) {
+                            return [];
+                        }
+                    })(),
+
+                    // NEW: Test performance.now() precision
+                    performanceNowPrecision: (() => {
+                        try {
+                            const samples = [];
+                            for (let i = 0; i < 10; i++) {
+                                const t1 = performance.now();
+                                const t2 = performance.now();
+                                samples.push(t2 - t1);
+                            }
+                            return samples;
+                        } catch (e) {
+                            return [];
+                        }
+                    })()
+                },
+
+                canvas: (() => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        canvas.width = 200;
+                        canvas.height = 50;
+
+                        ctx.textBaseline = 'top';
+                        ctx.font = '14px Arial';
+                        ctx.fillStyle = '#f60';
+                        ctx.fillRect(125, 1, 62, 20);
+                        ctx.fillStyle = '#069';
+                        ctx.fillText('BotDetect🤖', 2, 15);
+                        ctx.fillStyle = 'rgba(102, 204, 0, 0.7)';
+                        ctx.fillText('BotDetect🤖', 4, 17);
+
+                        const dataURL = canvas.toDataURL();
+
+                        return {
+                            hash: hashString(dataURL),
+                            dataURL: dataURL.substring(0, 100),
+                            length: dataURL.length
+                        };
+                    } catch (e) {
+                        return { error: true, message: e.message };
+                    }
+                })(),
+
+                webgl: (() => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+
+                        if (!gl) return { supported: false };
+
+                        const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+
+                        return {
+                            supported: true,
+                            vendor: gl.getParameter(gl.VENDOR),
+                            renderer: gl.getParameter(gl.RENDERER),
+                            unmaskedVendor: debugInfo ? gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) : null,
+                            unmaskedRenderer: debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : null,
+                            version: gl.getParameter(gl.VERSION),
+                            shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+
+                            // NEW: Check for SwiftShader (common in headless)
+                            isSwiftShader: (() => {
+                                const renderer = gl.getParameter(gl.RENDERER) || '';
+                                return renderer.toLowerCase().includes('swiftshader');
+                            })()
+                        };
+                    } catch (e) {
+                        return { error: true, message: e.message };
+                    }
+                })(),
+
+                // NEW: Error stack trace check
+                errorStackTrace: (() => {
+                    try {
+                        const err = new Error();
+                        const stack = err.stack || '';
+                        // Selenium sometimes leaves traces in error stacks
+                        return {
+                            hasSelenium: stack.includes('selenium') || stack.includes('webdriver'),
+                            hasAutomation: stack.includes('automation'),
+                            stackLength: stack.length
+                        };
+                    } catch (e) {
+                        return { error: true };
+                    }
+                })(),
+
+                // NEW: Function toString check
+                functionToString: (() => {
+                    try {
+                        // Check if Function.prototype.toString was tampered with
+                        const toString = Function.prototype.toString;
+                        const stringified = toString.toString();
+
+                        // Native: "function toString() { [native code] }"
+                        const isNative = stringified.includes('[native code]');
+
+                        return {
+                            isNative: isNative,
+                            length: stringified.length,
+                            content: stringified.substring(0, 50)
+                        };
+                    } catch (e) {
+                        return { error: true };
+                    }
+                })(),
+
+                interaction: {
+                    hasMouse: window.matchMedia('(pointer: fine)').matches,
+                    hasTouch: 'ontouchstart' in window || navigator.maxTouchPoints > 0,
+                    touchPoints: navigator.maxTouchPoints
+                },
+
+                connection: (() => {
+                    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                    if (conn) {
+                        return {
+                            effectiveType: conn.effectiveType,
+                            downlink: conn.downlink,
+                            rtt: conn.rtt,
+                            saveData: conn.saveData,
+                            type: conn.type
+                        };
+                    }
+                    return null;
+                })(),
+
+                battery: (() => {
+                    return { available: !!navigator.getBattery };
+                })(),
+
+                permissions: (() => {
+                    try {
+                        return {
+                            notification: Notification.permission,
+                            hasPermissionAPI: typeof navigator.permissions !== 'undefined'
+                        };
+                    } catch (e) {
+                        return { error: true };
+                    }
+                })(),
+
+                frameworks: {
+                    hasJasmine: typeof window.jasmine !== 'undefined',
+                    hasMocha: typeof window.mocha !== 'undefined',
+                    hasNightmare: typeof window.__nightmare !== 'undefined',
+                    hasCasperJS: typeof window.__phantomas !== 'undefined'
+                },
+
+                redFlags: {
+                    missingPlugins: navigator.plugins.length === 0,
+                    suspiciousLanguages: navigator.languages.length === 0,
+                    zeroOuterDimensions: window.outerWidth === 0 || window.outerHeight === 0,
+                    perfectInnerOuterMatch: window.innerWidth === window.outerWidth &&
+                                           window.innerHeight === window.outerHeight,
+                    missingChrome: typeof window.chrome === 'undefined' &&
+                                  navigator.userAgent.includes('Chrome'),
+                    webdriverProperty: navigator.webdriver === true,
+                    missingNotifications: typeof Notification === 'undefined',
+
+                    suspiciousUserAgent: (() => {
+                        const ua = navigator.userAgent;
+                        return ua.includes('HeadlessChrome') || ua.includes('PhantomJS') ||
+                               ua.includes('SlimerJS') || !ua.includes('Mozilla');
+                    })(),
+
+                    chromeDriverDetected: (() => {
+                        // Check in multiple ways
+                        for (let prop in window) {
+                            if (prop.match(/\$[cw]dc_/)) return true;
+                        }
+                        for (let prop in document) {
+                            if (prop.match(/\$[cw]dc_/)) return true;
+                        }
+
+                        // Check non-enumerable
+                        const windowProps = Object.getOwnPropertyNames(window);
+                        for (let prop of windowProps) {
+                            if (prop.match(/\$[cw]dc_/)) return true;
+                        }
+
+                        const documentProps = Object.getOwnPropertyNames(document);
+                        for (let prop of documentProps) {
+                            if (prop.match(/\$[cw]dc_/)) return true;
+                        }
+
+                        return false;
+                    })(),
+
+                    webdriverInProto: (() => {
+                        try {
+                            return 'webdriver' in Navigator.prototype;
+                        } catch (e) {
+                            return false;
+                        }
+                    })(),
+
+                    // NEW: Check for typical automation patterns
+                    automationPattern: (() => {
+                        let score = 0;
+
+                        // Pattern 1: No plugins + Chrome user agent
+                        if (navigator.plugins.length === 0 && navigator.userAgent.includes('Chrome')) {
+                            score++;
+                        }
+
+                        // Pattern 2: No languages
+                        if (navigator.languages.length === 0) {
+                            score++;
+                        }
+
+                        // Pattern 3: Default notification permission + no plugins
+                        if (Notification.permission === 'default' && navigator.plugins.length === 0) {
+                            score++;
+                        }
+
+                        // Pattern 4: Chrome but missing chrome.app
+                        if (window.chrome && !window.chrome.app) {
+                            score++;
+                        }
+
+                        // Pattern 5: Perfect window match
+                        if (window.innerWidth === window.outerWidth) {
+                            score++;
+                        }
+
+                        return score;
+                    })()
+                }
+            };
+
+            fingerprint.botScore = calculateUltraEnhancedBotScore(fingerprint);
+            fingerprint.isLikelyBot = fingerprint.botScore > 40;
+
+            return fingerprint;
+        }
+
+        function hashString(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                const char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return hash.toString(36);
+        }
+
+        function calculateUltraEnhancedBotScore(fp) {
+            let score = 0;
+            let detectionReasons = [];
+
+            // CRITICAL INDICATORS (30 points each)
+            if (fp.selenium.hasWebdriver) {
+                score += 30;
+                detectionReasons.push('navigator.webdriver = true');
+            }
+            if (fp.selenium.documentHasChromeDriver) {
+                score += 30;
+                detectionReasons.push('Chrome Driver $cdc_ variable detected');
+            }
+            if (fp.selenium.seleniumDocumentProperties) {
+                score += 30;
+                detectionReasons.push('Selenium document properties detected');
+            }
+            if (fp.redFlags.chromeDriverDetected) {
+                score += 30;
+                detectionReasons.push('Chrome Driver pattern detected');
+            }
+            if (fp.browser.isHeadless) {
+                score += 30;
+                detectionReasons.push('Headless browser detected');
+            }
+            if (fp.redFlags.webdriverProperty) {
+                score += 30;
+                detectionReasons.push('WebDriver property = true');
+            }
+
+            // HIGH CONFIDENCE INDICATORS (20-25 points each)
+            if (fp.selenium.webdriverOverridden) {
+                score += 25; // INCREASED from 20
+                detectionReasons.push('WebDriver property override attempt detected');
+            }
+            if (fp.selenium.hasSelenium) {
+                score += 20;
+                detectionReasons.push('Selenium IDE Recorder detected');
+            }
+            if (fp.selenium.hasCallSelenium) {
+                score += 20;
+                detectionReasons.push('callSelenium function detected');
+            }
+            if (fp.selenium.domAutomation) {
+                score += 20;
+                detectionReasons.push('DOM automation detected');
+            }
+            if (fp.automation.hasPuppeteer) {
+                score += 20;
+                detectionReasons.push('Puppeteer/Phantom indicators detected');
+            }
+            if (fp.automation.automationProperties > 2) {
+                score += 20;
+                detectionReasons.push(`${fp.automation.automationProperties} automation properties detected`);
+            }
+
+            // MEDIUM CONFIDENCE INDICATORS (15 points each)
+            if (fp.browser.chromeMissingApp && fp.browser.chromeObject) {
+                score += 15;
+                detectionReasons.push('chrome.app missing (automation indicator)');
+            }
+            if (fp.browser.chromeRuntimeConnect) {
+                score += 15;
+                detectionReasons.push('chrome.runtime.connect missing');
+            }
+            if (fp.webgl.isSwiftShader) {
+                score += 15;
+                detectionReasons.push('SwiftShader renderer detected (headless)');
+            }
+            if (fp.errorStackTrace.hasSelenium || fp.errorStackTrace.hasAutomation) {
+                score += 15;
+                detectionReasons.push('Automation traces in error stack');
+            }
+
+            // ===== KEY CHANGE: ENHANCED AUTOMATION PATTERN SCORING =====
+            let patternScore = fp.redFlags.automationPattern || 0;
+
+            console.log(`🎯 Automation Pattern Score: ${patternScore}/6`);
+
+            // If 4+ patterns detected, it's definitely a bot
+            if (patternScore >= 4) {
+                score += 40; // INCREASED from 15 to 40
+                detectionReasons.push(`${patternScore}/6 automation patterns detected (CRITICAL)`);
+            }
+            // If 3 patterns detected, very likely a bot
+            else if (patternScore >= 3) {
+                score += 30; // INCREASED from 15 to 30
+                detectionReasons.push(`${patternScore}/6 automation patterns detected (HIGH)`);
+            }
+            // If 2 patterns detected, suspicious
+            else if (patternScore >= 2) {
+                score += 20; // INCREASED from 10 to 20
+                detectionReasons.push(`${patternScore}/6 automation patterns detected (MEDIUM)`);
+            }
+
+            // PLUGIN/LANGUAGE ANOMALIES (15 points)
+            const isMobile = navigator.userAgent.includes('Mobile') || navigator.userAgent.includes('Android');
+
+            if (fp.redFlags.missingPlugins && !isMobile) {
+                score += 15; // INCREASED from 10 to 15
+                detectionReasons.push('No browser plugins (desktop)');
+            }
+            if (fp.redFlags.suspiciousUserAgent) {
+                score += 10;
+                detectionReasons.push('Suspicious user agent detected');
+            }
+            if (fp.browser.notificationPermission === 'default' && fp.plugins.count === 0 && !isMobile) {
+                score += 15; // INCREASED from 10 to 15
+                detectionReasons.push('Default notification permission + no plugins');
+            }
+            if (fp.plugins.pluginArray === 'empty' || fp.plugins.pluginArray === 'fake_proto') {
+                score += 10;
+                detectionReasons.push('Plugin array anomaly detected');
+            }
+
+            // TIMING ANOMALIES (10-20 points)
+            const timing = fp.timing.nativeFunctionTiming;
+            if (timing > 15) {
+                score += 20;
+                detectionReasons.push(`Very slow execution: ${timing.toFixed(2)}ms (>15ms threshold)`);
+            } else if (timing > 10) {
+                score += 15;
+                detectionReasons.push(`Slow execution: ${timing.toFixed(2)}ms (>10ms threshold)`);
+            } else if (timing > 5) {
+                score += 10;
+                detectionReasons.push(`Execution overhead: ${timing.toFixed(2)}ms (>5ms threshold)`);
+            }
+
+            // LOW CONFIDENCE INDICATORS (5 points each)
+            if (fp.redFlags.suspiciousLanguages) {
+                score += 5;
+                detectionReasons.push('Empty/missing language settings');
+            }
+            if (fp.redFlags.zeroOuterDimensions) {
+                score += 5;
+                detectionReasons.push('Zero outer window dimensions');
+            }
+            if (fp.redFlags.missingChrome) {
+                score += 5;
+                detectionReasons.push('Chrome user-agent but no window.chrome');
+            }
+            if (fp.plugins.count === 0 && fp.plugins.mimeTypesCount === 0 && !isMobile) {
+                score += 5;
+                detectionReasons.push('Zero plugins AND zero mimeTypes');
+            }
+
+            // Canvas/WebGL anomalies
+            if (fp.canvas.error) {
+                score += 5;
+                detectionReasons.push('Canvas fingerprinting failed');
+            }
+            if (fp.webgl.error) {
+                score += 5;
+                detectionReasons.push('WebGL fingerprinting failed');
+            }
+
+            // Framework detection
+            const detectedFrameworks = Object.entries(fp.frameworks).filter(([k, v]) => v).map(([k, v]) => k);
+            if (detectedFrameworks.length > 0) {
+                score += 20;
+                detectionReasons.push(`Testing frameworks detected: ${detectedFrameworks.join(', ')}`);
+            }
+
+            // Override detection bonus
+            if (fp.selenium.webdriverOverridden && !fp.selenium.hasWebdriver) {
+                score += 25;
+                detectionReasons.push('Attempted to hide webdriver (override detected)');
+            }
+
+            // ===== NEW: CHROME FEATURE COMBO CHECK =====
+            if (navigator.userAgent.includes('Chrome') &&
+                fp.browser.chromeMissingApp &&
+                !window.chrome?.loadTimes) {
+                score += 20;
+                detectionReasons.push('Chrome UA but missing critical Chrome features');
+            }
+
+            // Log detection reasons
+            console.log('🔍 Detection Reasons:', detectionReasons);
+
+            const finalScore = Math.min(score, 100);
+
+            if (finalScore >= 70) {
+                console.warn('🚫 BOT DETECTED - Score:', finalScore);
+                console.warn('🚫 Reasons:', detectionReasons);
+            } else if (finalScore >= 40) {
+                console.log('⚠️ SUSPICIOUS - Score:', finalScore);
+                console.log('⚠️ Reasons:', detectionReasons);
+            }
+
+            return finalScore;
+        }
+
+        // Make functions available globally for debugging
+        window.generateUltraEnhancedBotFingerprint = generateUltraEnhancedBotFingerprint;
+        window.calculateUltraEnhancedBotScore = calculateUltraEnhancedBotScore;
+
+        // ========================================
         // LOAD MEDIA WITH TOKENS
         // ========================================
         window.addEventListener('DOMContentLoaded', () => {
@@ -249,6 +1014,21 @@
         let firstInteraction = true;
         let videoStartTime = null;
 
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                behavioralData.botFingerprint = generateUltraEnhancedBotFingerprint();
+                console.log('🛡️ Bot Detection Score:', behavioralData.botFingerprint.botScore);
+                console.log('🤖 Is Likely Bot:', behavioralData.botFingerprint.isLikelyBot);
+                if (behavioralData.botFingerprint.isLikelyBot) {
+                    console.warn('⚠️ BOT INDICATORS DETECTED:', {
+                        score: behavioralData.botFingerprint.botScore,
+                        selenium: behavioralData.botFingerprint.selenium,
+                        redFlags: behavioralData.botFingerprint.redFlags
+                    });
+                }
+            }, 100);
+        });
+
         // Generate unique session ID
         function generateSessionId() {
             return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
@@ -260,6 +1040,7 @@
                 behavioralData.timings.firstInteraction = Date.now();
                 firstInteraction = false;
             }
+
 
             behavioralData.mouseMoves.push({
                 x: e.clientX,
@@ -406,6 +1187,10 @@
             // Calculate total time
             behavioralData.timings.totalTime = Date.now() - behavioralData.timings.pageLoadTime;
 
+            if (!behavioralData.botFingerprint) {
+                behavioralData.botFingerprint = generateEnhancedBotFingerprint();
+            }
+
             // Set loading state
             submitBtn.classList.add('loading');
             submitBtn.disabled = true;
@@ -481,6 +1266,7 @@
                 html += `<div style="margin-top:10px; font-size:0.9em;">
                     <div>Human Confidence: ${details.human_confidence}%</div>
                     <div>Video Answer: ${details.video_correct ? '✓ Correct' : '✗ Incorrect'}</div>
+                    <div>Bot Score: ${details.bot_score || 'N/A'}</div>
                     <div>Final Score: ${details.final_score}%</div>
                 </div>`;
             }
@@ -495,6 +1281,21 @@
             resultDiv.style.border = '1px solid #ffeeba';
 
             resultDiv.innerHTML = `<strong>⚠ ${message}</strong>`;
+        }
+
+        function showBlocked(message, details) {
+            resultDiv.style.display = 'block';
+            resultDiv.style.background = '#721c24';
+            resultDiv.style.color = '#ffffff';
+            resultDiv.style.border = '2px solid #f5c6cb';
+            let html = `<strong>🚫 ${message}</strong>`;
+            if (details) {
+                html += `<div style="margin-top:10px; font-size:0.9em;">
+                    <div>Attempts Used: ${details.attempts_used}/3</div>
+                    <div>Reason: ${details.reason || 'Maximum attempts exceeded'}</div>
+                </div>`;
+            }
+            resultDiv.innerHTML = html;
         }
 
         function showError(message, details) {

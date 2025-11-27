@@ -9,6 +9,7 @@ from flask import Blueprint, render_template, send_file, request, redirect, url_
 import io
 from .instruction_generator import generate_noisy_text_captcha
 from .behavioral_analyzer import analyze_behavior
+from .bot_detector import analyze_bot_fingerprint, combine_behavioral_and_bot_scores
 from .illusion_generator import IllusionCaptcha, get_illusion_challenge
 
 main = Blueprint('main', __name__)
@@ -278,18 +279,68 @@ def validate_captcha():
         behavioral_analysis = analyze_behavior(behavioral_data)
         human_confidence = behavioral_analysis['human_confidence']
 
-        video_score = 100 if video_correct else 0
-        final_score = (video_score * 0.6) + (human_confidence * 0.4)
+        # ===== BOT DETECTION ANALYSIS =====
+        bot_fingerprint = behavioral_data.get('botFingerprint', {})
+        bot_analysis = analyze_bot_fingerprint(bot_fingerprint)
+        bot_confidence = bot_analysis['bot_confidence']
+        is_likely_bot = bot_analysis['is_bot']
 
-        # ESCALATION LOGIC
-        if video_correct and human_confidence < 50:
+        # ===== COMBINED ANALYSIS =====
+        combined_analysis = combine_behavioral_and_bot_scores(
+            behavioral_analysis,
+            bot_analysis
+        )
+
+        final_human_confidence = combined_analysis['combined_human_confidence']
+
+        # Log detection results for monitoring
+        print(f"\n{'=' * 60}")
+        print(f"CAPTCHA VALIDATION ATTEMPT")
+        print(f"{'=' * 60}")
+        print(f"Video Answer: {'✓ Correct' if video_correct else '✗ Incorrect'}")
+        print(f"Behavioral Score: {human_confidence}%")
+        print(f"Bot Detection Score: {bot_confidence}%")
+        print(f"Combined Human Confidence: {final_human_confidence}%")
+        print(f"Bot Analysis: {bot_analysis['confidence_level']}")
+        print(f"Recommendation: {combined_analysis['recommendation']}")
+        if bot_analysis['critical_flags']:
+            print(f"Critical Bot Flags: {', '.join(bot_analysis['critical_flags'])}")
+        print(f"{'=' * 60}\n")
+
+        # ===== IMMEDIATE BOT REJECTION =====
+        # If very high confidence bot detection (>=70), reject immediately
+        if bot_confidence >= 70:
+            session.pop('current_challenge', None)
+            session.pop('captcha_attempts', None)
+
+            return jsonify({
+                "status": "blocked",
+                "message": "Automated access detected. Access denied.",
+                "redirect": "/result-rejected",
+                "details": {
+                    "video_correct": video_correct,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
+                    "final_score": 0,
+                    "attempts_used": session.get('captcha_attempts', 0) + 1,
+                    "reason": "Definitive automation/bot indicators detected",
+                    "bot_indicators": bot_analysis['critical_flags']
+                }
+            })
+
+        # ===== ESCALATION LOGIC =====
+        # If video correct BUT suspicious bot/behavioral patterns, escalate to illusion CAPTCHA
+        if video_correct and (bot_confidence >= 40 or final_human_confidence < 50):
+            # Store data in session for illusion challenge
             session['escalated'] = True
             session['first_attempt'] = {
                 'human_confidence': float(human_confidence),
+                'bot_confidence': float(bot_confidence),
                 'video_correct': bool(video_correct),
-                'final_score': float(final_score),
+                'final_score': float(final_human_confidence),
                 'challenge_id': challenge['question_id'],
-                'attempts_used': session['captcha_attempts']
+                'attempts_used': session['captcha_attempts'],
+                'bot_issues': bot_analysis['issues']
             }
 
             return jsonify({
@@ -299,16 +350,22 @@ def validate_captcha():
                 "details": {
                     "video_correct": bool(video_correct),
                     "human_confidence": float(human_confidence),
-                    "reason": "Suspicious behavioral patterns detected"
+                    "bot_score": float(bot_confidence),
+                    "reason": "Suspicious patterns detected - requiring advanced verification"
                 }
             })
 
-        # Normal pass
+        # ===== NORMAL PASS =====
+        # Combined scoring logic (video + behavioral + bot detection)
+        video_score = 100 if video_correct else 0
+
+        # Weight: 40% video answer, 60% combined human confidence (behavioral + bot)
+        final_score = (video_score * 0.4) + (final_human_confidence * 0.6)
+
         if final_score >= 70 and video_correct:
+            # Clear challenge and attempts from session
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
-            session.pop('captcha_token', None)
-            session.pop('video_token', None)
 
             return jsonify({
                 "status": "success",
@@ -316,9 +373,15 @@ def validate_captcha():
                 "redirect": "/dashboard",
                 "details": {
                     "video_correct": video_correct,
-                    "human_confidence": human_confidence,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
                     "final_score": round(final_score, 1),
                     "behavioral_breakdown": behavioral_analysis['detailed_scores'],
+                    "bot_analysis": {
+                        'confidence_level': bot_analysis['confidence_level'],
+                        'is_bot': is_likely_bot,
+                        'recommendation': bot_analysis['recommendation']
+                    },
                     "attempts_used": session.get('captcha_attempts', 0) + 1
                 }
             })
@@ -341,36 +404,45 @@ def validate_captcha():
                 "redirect": "/result-rejected",
                 "details": {
                     "video_correct": video_correct,
-                    "human_confidence": human_confidence,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
                     "final_score": round(final_score, 1),
                     "attempts_used": 3,
                     "reason": "Maximum verification attempts exceeded"
                 }
             })
 
-        # Allow retry
-        if not video_correct and human_confidence >= 60:
+        # Wrong answer but appears human - allow retry (if attempts remaining)
+        if not video_correct and final_human_confidence >= 60:
             return jsonify({
                 "status": "error",
                 "message": f"Incorrect answer. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
                 "details": {
                     "video_correct": video_correct,
-                    "human_confidence": human_confidence,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
                     "final_score": round(final_score, 1),
                     "allow_retry": True,
                     "attempts_remaining": attempts_remaining,
-                    "attempts_used": session['captcha_attempts']
+                    "attempts_used": session['captcha_attempts'],
+                    "hint": f"Expected answer: {correct_answer}" if current_app.debug else None
                 }
             })
+
+        # Both failed (wrong answer + suspicious behavior)
         else:
+            all_issues = behavioral_analysis.get('suspicious_reasons', []) + \
+                         bot_analysis.get('warning_flags', [])
+
             return jsonify({
                 "status": "error",
                 "message": f"Verification failed. {attempts_remaining} attempt{'s' if attempts_remaining != 1 else ''} remaining.",
                 "details": {
                     "video_correct": video_correct,
-                    "human_confidence": human_confidence,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
                     "final_score": round(final_score, 1),
-                    "suspicious_reasons": behavioral_analysis['suspicious_reasons'],
+                    "suspicious_reasons": all_issues[:5],  # Limit to 5 most important
                     "attempts_remaining": attempts_remaining,
                     "attempts_used": session['captcha_attempts']
                 }
@@ -378,6 +450,8 @@ def validate_captcha():
 
     except Exception as e:
         print(f"Validation error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({
             "status": "error",
             "message": "Server error during validation. Please try again."
@@ -407,22 +481,60 @@ def validate_illusion():
         data = request.get_json()
         challenge_id = data.get("challenge_id")
         user_answer = data.get("answer")
+        behavioral_data = data.get("behavioral", {})
 
+        # Check if this user was actually escalated
         if not session.get('escalated'):
             return jsonify({
                 "status": "error",
                 "message": "Invalid session"
             }), 403
 
+        # Validate the illusion answer
         is_correct, correct_answer = illusion_captcha.validate_answer(challenge_id, user_answer)
 
-        if is_correct:
-            first_attempt = session.get('first_attempt', {})
+        # Analyze behavioral patterns
+        behavioral_analysis = analyze_behavior(behavioral_data)
+        human_confidence = behavioral_analysis['human_confidence']
+
+        # Bot detection on illusion challenge
+        bot_fingerprint = behavioral_data.get('botFingerprint', {})
+        bot_analysis = analyze_bot_fingerprint(bot_fingerprint)
+        bot_confidence = bot_analysis['bot_confidence']
+
+        # Combined analysis
+        combined_analysis = combine_behavioral_and_bot_scores(
+            behavioral_analysis,
+            bot_analysis
+        )
+        final_human_confidence = combined_analysis['combined_human_confidence']
+
+        # Calculate combined score (stricter for escalated challenge)
+        # Illusion correctness: 60%, Combined Human Confidence: 40%
+        illusion_score = 100 if is_correct else 0
+        final_score = (illusion_score * 0.6) + (final_human_confidence * 0.4)
+
+        first_attempt = session.get('first_attempt', {})
+
+        print(f"\n{'=' * 60}")
+        print(f"ILLUSION CAPTCHA VALIDATION")
+        print(f"{'=' * 60}")
+        print(f"Illusion Answer: {'✓ Correct' if is_correct else '✗ Incorrect'}")
+        print(f"Behavioral Score: {human_confidence}%")
+        print(f"Bot Detection Score: {bot_confidence}%")
+        print(f"Final Score: {final_score}%")
+        print(f"Recommendation: {combined_analysis['recommendation']}")
+        print(f"{'=' * 60}\n")
+
+        # SUCCESS: Correct answer AND good combined score AND low bot score
+        # More strict threshold: require 75+ final score AND bot_confidence < 50
+        if is_correct and final_score >= 75 and bot_confidence < 50:
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
             session.pop('captcha_attempts', None)
             session.pop('illusion_token', None)
+            session.pop('first_attempt', None)
 
             return jsonify({
                 "status": "success",
@@ -430,11 +542,18 @@ def validate_illusion():
                 "redirect": "/dashboard",
                 "details": {
                     "illusion_correct": True,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
+                    "final_score": round(final_score, 1),
                     "challenge_type": challenge_id,
                     "escalation_passed": True,
+                    "behavioral_breakdown": behavioral_analysis['detailed_scores'],
+                    "bot_analysis": bot_analysis['confidence_level'],
                     "original_scores": first_attempt
                 }
             })
+
+        # REJECTION: Wrong answer OR suspicious bot behavior OR low final score
         else:
             first_attempt = session.get('first_attempt', {})
             session.pop('escalated', None)
@@ -444,23 +563,57 @@ def validate_illusion():
             session.pop('captcha_attempts', None)
             session.pop('illusion_token', None)
 
+            # Determine rejection reason
+            if not is_correct:
+                reason = "Incorrect answer to visual perception challenge"
+            elif bot_confidence >= 50:
+                reason = "Automated behavior detected during verification"
+            else:
+                reason = "Suspicious behavioral patterns detected during verification"
+
             return jsonify({
                 "status": "rejected",
                 "message": "Verification failed. Access denied.",
                 "redirect": "/result-rejected",
                 "details": {
-                    "illusion_correct": False,
-                    "reason": "Failed secondary verification challenge",
+                    "illusion_correct": is_correct,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
+                    "final_score": round(final_score, 1),
+                    "reason": reason,
+                    "suspicious_reasons": combined_analysis.get('all_issues', [])[:5],
                     "original_scores": first_attempt
                 }
             })
 
     except Exception as e:
         print(f"Illusion validation error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({
             "status": "error",
             "message": "Server error during validation."
         }), 500
+
+
+@main.route("/captcha-video")
+def captcha_video():
+    """Serve the video file based on current challenge"""
+    # Get current challenge from session
+    challenge = session.get('current_challenge')
+
+    if not challenge:
+        # Default to cars.mp4 if no challenge
+        video_filename = "cars.mp4"
+    else:
+        video_filename = challenge['video_filename']
+
+    video_path = os.path.join(current_app.root_path, "dataset", "videos", video_filename)
+
+    if os.path.exists(video_path):
+        return send_file(video_path, mimetype="video/mp4")
+    else:
+        return f"Video not found: {video_filename}", 404
 
 
 @main.route("/dashboard")
@@ -475,7 +628,7 @@ def result_rejected():
     return render_template("result.html",
                            message="Access Denied",
                            status="rejected",
-                           details="Verification failed. Maximum attempts exceeded.")
+                           details="Verification failed. You have been identified as a potential bot or automated system.")
 
 
 @main.route("/log-behavioral", methods=["POST"])
@@ -484,36 +637,65 @@ def log_behavioral():
     try:
         data = request.get_json()
         session_id = data.get('sessionId')
+
         behavioral_analysis = analyze_behavior(data.get('behavioral', {}))
+        bot_fingerprint = data.get('behavioral', {}).get('botFingerprint', {})
+        bot_analysis = analyze_bot_fingerprint(bot_fingerprint)
+
+        combined = combine_behavioral_and_bot_scores(behavioral_analysis, bot_analysis)
 
         return jsonify({
             "status": "logged",
             "session_id": session_id,
-            "analysis": behavioral_analysis
+            "behavioral_analysis": behavioral_analysis,
+            "bot_analysis": bot_analysis,
+            "combined_analysis": combined
         })
 
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
+# Debug endpoint to view current challenge (remove in production)
 @main.route("/debug/current-challenge")
 def debug_challenge():
-    """Debug endpoint to see current challenge"""
+    """Debug endpoint to see current challenge and session state"""
     if not current_app.debug:
         return "Not available in production", 403
 
     challenge = session.get('current_challenge', 'No challenge in session')
     attempts = session.get('captcha_attempts', 0)
+    escalated = session.get('escalated', False)
+
     return jsonify({
         'challenge': challenge,
         'attempts_used': attempts,
         'attempts_remaining': 3 - attempts,
-        'tokens': {
-            'captcha': session.get('captcha_token', 'none'),
-            'video': session.get('video_token', 'none')
-        }
+        'escalated': escalated,
+        'first_attempt': session.get('first_attempt', None)
     })
+
+
+@main.route("/debug/test-fingerprint", methods=["POST"])
+def debug_test_fingerprint():
+    """Debug endpoint to test bot fingerprint detection"""
+    if not current_app.debug:
+        return "Not available in production", 403
+
+    try:
+        data = request.get_json()
+        fingerprint = data.get('fingerprint', {})
+
+        analysis = analyze_bot_fingerprint(fingerprint)
+
+        return jsonify({
+            "status": "success",
+            "analysis": analysis
+        })
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 
 @main.route("/ping")
 def ping():
-    return {"message":"Hello"}
+    return {"message": "Hello"}
