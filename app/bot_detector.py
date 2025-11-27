@@ -8,7 +8,7 @@ Integrates best practices from multiple detection approaches
 def analyze_bot_fingerprint(fingerprint):
     """..."""
     if not fingerprint:
-        return {...}
+        return {}
 
     # ADD THIS AT THE TOP:
     # If client already calculated bot score, use it (with validation)
@@ -504,8 +504,8 @@ def combine_behavioral_and_bot_scores(behavioral_analysis, bot_analysis):
     Updated with stricter thresholds
     """
     # Adjusted weights - MORE emphasis on bot detection
-    BEHAVIORAL_WEIGHT = 0.50  # 50% behavioral
-    BOT_WEIGHT = 0.50  # 50% bot fingerprint (increased)
+    BEHAVIORAL_WEIGHT = 0.70  # 50% behavioral
+    BOT_WEIGHT = 0.30  # 50% bot fingerprint (increased)
 
     behavioral_score = behavioral_analysis.get('human_confidence', 50)
     bot_score = bot_analysis.get('bot_confidence', 0)

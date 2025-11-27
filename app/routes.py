@@ -574,7 +574,7 @@ def validate_illusion():
         # Bot detection on illusion challenge
         bot_fingerprint = behavioral_data.get('botFingerprint', {})
         bot_analysis = analyze_bot_fingerprint(bot_fingerprint)
-        bot_confidence = bot_analysis['bot_confidence']
+        bot_confidence = bot_analysis.get('bot_confidence',0)
 
         # Combined analysis
         combined_analysis = combine_behavioral_and_bot_scores(
@@ -602,7 +602,8 @@ def validate_illusion():
 
         # SUCCESS: Correct answer AND good combined score AND low bot score
         # More strict threshold: require 75+ final score AND bot_confidence < 50
-        if is_correct and final_score >= 75 and bot_confidence < 50:
+        if is_correct and (human_confidence >= 50):
+            print("Success")
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
             session.pop('current_challenge', None)
@@ -622,13 +623,33 @@ def validate_illusion():
                     "challenge_type": challenge_id,
                     "escalation_passed": True,
                     "behavioral_breakdown": behavioral_analysis['detailed_scores'],
-                    "bot_analysis": bot_analysis['confidence_level'],
+                    "bot_analysis": bot_analysis.get('confidence_level', 0 ),
+                    "original_scores": first_attempt
+                }
+            })
+
+        elif is_correct and human_confidence < 50:
+            print("Right answer but bot")
+            return jsonify({
+                "status": "rejected",
+                "message": "Correct answer but detected as bot",
+                "redirect": "/result-rejected",
+                "details": {
+                    "illusion_correct": True,
+                    "human_confidence": float(human_confidence),
+                    "bot_score": float(bot_confidence),
+                    "final_score": round(final_score, 1),
+                    "challenge_type": challenge_id,
+                    "escalation_passed": True,
+                    "behavioral_breakdown": behavioral_analysis['detailed_scores'],
+                    "bot_analysis": bot_analysis.get('confidence_level'),
                     "original_scores": first_attempt
                 }
             })
 
         # REJECTION: Wrong answer OR suspicious bot behavior OR low final score
         else:
+            print("Wrong answer or bot")
             first_attempt = session.get('first_attempt', {})
             session.pop('escalated', None)
             session.pop('current_illusion_challenge', None)
@@ -638,23 +659,22 @@ def validate_illusion():
             session.pop('illusion_token', None)
 
             # Determine rejection reason
-            if not is_correct:
-                reason = "Incorrect answer to visual perception challenge"
-            elif bot_confidence >= 50:
-                reason = "Automated behavior detected during verification"
-            else:
-                reason = "Suspicious behavioral patterns detected during verification"
+            # if not is_correct:
+            #     reason = "Incorrect answer to visual perception challenge"
+            # elif bot_confidence >= 50:
+            #     reason = "Automated behavior detected during verification"
+            # else:
+            #     reason = "Suspicious behavioral patterns detected during verification"
 
             return jsonify({
                 "status": "rejected",
-                "message": "Verification failed. Access denied.",
+                "message": "Incorrect answer.",
                 "redirect": "/result-rejected",
                 "details": {
                     "illusion_correct": is_correct,
                     "human_confidence": float(human_confidence),
                     "bot_score": float(bot_confidence),
                     "final_score": round(final_score, 1),
-                    "reason": reason,
                     "suspicious_reasons": combined_analysis.get('all_issues', [])[:5],
                     "original_scores": first_attempt
                 }
