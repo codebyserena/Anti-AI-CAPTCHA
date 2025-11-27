@@ -340,7 +340,7 @@ def validate_captcha():
 
             return jsonify({
                 "status": "blocked",
-                "message": "Failed. Detected as bot.",
+                "message": "Correct answer but Detected as bot.",
                 "redirect": "/result-rejected",
                 "details": {
                     "video_correct": video_correct,
@@ -373,7 +373,7 @@ def validate_captcha():
 
             return jsonify({
                 "status": "escalate",
-                "message": "Unusual activity detected. Additional verification required.",
+                "message": "Correct answer but Unusual activity detected. Additional verification required.",
                 "redirect": "/illusion-captcha",
                 "details": {
                     "video_correct": bool(video_correct),
@@ -422,7 +422,7 @@ def validate_captcha():
 
             return jsonify({
                 "status": "blocked",
-                "message": "Failed. Detected as bot.",
+                "message": "Incorrect answer and detected as bot.",
                 "redirect": "/result-rejected",
                 "details": {
                     "video_correct": video_correct,
