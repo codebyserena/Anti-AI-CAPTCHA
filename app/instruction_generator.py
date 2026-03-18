@@ -1,3 +1,8 @@
+"""
+Main Author: Rakesh Lakshmanan
+Noisy Text CAPTCHA Generator Module
+Generates noisy text-based CAPTCHA images with randomized parameters
+"""
 import os
 import random
 import io

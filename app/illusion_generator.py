@@ -1,3 +1,8 @@
+"""
+Authors: Tanya Tiwari, Rakesh Lakshmanan
+Illusion CAPTCHA Generator Module
+Generates illusion-based CAPTCHA challenges from a JSON dataset
+"""
 import random
 import json
 import os

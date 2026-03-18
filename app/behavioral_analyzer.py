@@ -1,6 +1,7 @@
 """
 Behavioral Analysis Module for Anti-AI CAPTCHA
 Analyzes user interaction patterns to detect bot-like behavior
+main author: Tanya Tiwari
 """
 
 import math

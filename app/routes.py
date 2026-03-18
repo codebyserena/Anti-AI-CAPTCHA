@@ -1,3 +1,8 @@
+"""
+Main Author: Rakesh Lakshmanan
+Contributions by: Tanya Tiwari, Roy Healy
+Central Routes Module for CAPTCHA System
+"""
 import os
 import json
 import random

@@ -1,4 +1,4 @@
-// AI Assistant Login Form JavaScript
+// AI Assistant Login Form JavaScript Auther: Rakesh Lakshmanan
 class AIAssistantLoginForm {
     constructor() {
         this.form = document.getElementById('loginForm');

@@ -2,6 +2,7 @@
 Bot Detection Module - ULTIMATE VERSION
 Combines fingerprint-based detection with automation detection
 Integrates best practices from multiple detection approaches
+Main Author: Rakesh Lakshmanan
 """
 
 
